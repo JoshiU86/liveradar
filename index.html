@@ -1,0 +1,2094 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LED Matrix Box — Flight Radar & Formula 1 Race Box</title>
+    <!-- Tailwind CSS voor het strakke bedieningspaneel -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter voor UI en JetBrains Mono voor technische readouts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --glow-strength: 0.85;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #08090c;
+            color: #e2e8f0;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Fysieke behuizing van de LED Matrix Box (Petrol Vibes stijl) */
+        .led-enclosure {
+            background: linear-gradient(145deg, #1b1e25 0%, #0e1014 55%, #16181e 100%);
+            box-shadow:
+                0 32px 75px -15px rgba(0, 0, 0, 0.92),
+                0 0 0 1px rgba(255, 255, 255, 0.08),
+                inset 0 1px 1px rgba(255, 255, 255, 0.14),
+                inset 0 -2px 6px rgba(0, 0, 0, 0.85);
+            position: relative;
+        }
+
+        /* Binnenste verzonken rand van het LED paneel */
+        .led-bezel-inner {
+            background: #030405;
+            box-shadow:
+                inset 0 4px 18px rgba(0, 0, 0, 0.96),
+                0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+
+        /* Realistische inbus-schroefjes in de hoeken van de behuizing */
+        .hex-screw {
+            width: 12px;
+            height: 12px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 35% 35%, #3d4350, #131519 75%);
+            box-shadow:
+                inset 0 1px 1px rgba(255, 255, 255, 0.22),
+                0 1px 2px rgba(0, 0, 0, 0.9);
+            position: relative;
+        }
+        .hex-screw::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 6px;
+            height: 6px;
+            transform: translate(-50%, -50%) rotate(25deg);
+            background: #08090b;
+            clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+        }
+
+        /* Subtiele glasreflectie over het LED scherm */
+        .led-glass-glare {
+            background: linear-gradient(
+                115deg,
+                rgba(255, 255, 255, 0.045) 0%,
+                rgba(255, 255, 255, 0.01) 38%,
+                rgba(255, 255, 255, 0) 40%
+            );
+            pointer-events: none;
+        }
+
+        /* Canvas scherp houden met 2:1 aspect ratio (128x64) */
+        canvas#ledCanvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 2 / 1;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        /* Kiosk / Scherm-modus: verberg bediening en centreer display maximaal */
+        body.kiosk-active #controlPanelWrapper,
+        body.kiosk-active #topHeaderBar {
+            display: none !important;
+        }
+        body.kiosk-active #mainStage {
+            min-height: 100vh;
+            padding: 1rem;
+            justify-content: center;
+        }
+        body.kiosk-active #enclosureContainer {
+            max-width: 96vw;
+            width: 100%;
+        }
+
+        /* Custom range slider styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #1e232d;
+            height: 6px;
+            border-radius: 999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #f59e0b;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start selection:bg-amber-500/30">
+
+    <!-- Bovenste navigatie- en modus-balk -->
+    <header id="topHeaderBar" class="w-full max-w-5xl px-3 sm:px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div class="flex items-center gap-2.5">
+            <span id="headerBrandDot" class="inline-flex h-2.5 w-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_#f59e0b]"></span>
+            <span class="font-bold tracking-wider uppercase text-slate-100">LED MATRIX BOX</span>
+            <span class="hidden md:inline text-slate-600">|</span>
+            <span class="hidden md:inline font-mono-tech text-slate-400">128×64 P2.5 RGB</span>
+        </div>
+
+        <!-- Hoofdmodus Schakelaar: Flight Radar vs Formula 1 -->
+        <div class="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 shadow-inner">
+            <button id="switchAppFlight" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                <span>✈️</span>
+                <span>FLIGHT RADAR</span>
+            </button>
+            <button id="switchAppF1" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent">
+                <span>🏎️</span>
+                <span>FORMULA 1</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+            <!-- Live Status Badge -->
+            <div id="sourceStatusBadge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 font-mono-tech text-[11px]">
+                <span id="sourceDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="sourceLabel" class="text-slate-200">GEREED</span>
+            </div>
+
+            <!-- Kiosk / Scherm-modus knop -->
+            <button id="enterKioskBtn" class="px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 font-medium border border-slate-700/80 transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+                </svg>
+                <span>Scherm-modus</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Hoofdpodium met de fysieke LED Box -->
+    <main id="mainStage" class="w-full max-w-5xl px-3 sm:px-4 py-2 flex flex-col items-center">
+
+        <!-- Zwevende knop om Scherm-modus te verlaten -->
+        <button id="exitKioskBtn" class="hidden fixed top-4 right-4 z-50 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 text-xs font-medium border border-slate-700 shadow-2xl backdrop-blur-md flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+            <span>Sluit Scherm-modus (ESC)</span>
+        </button>
+
+        <!-- De Zwarte Aluminium/Kunststof LED Behuizing -->
+        <div id="enclosureContainer" class="w-full transition-all duration-300">
+            <div class="led-enclosure rounded-2xl sm:rounded-3xl p-3.5 sm:p-6">
+                <!-- Hoek-schroefjes -->
+                <div class="hex-screw absolute top-2.5 left-2.5 sm:top-3.5 sm:left-3.5"></div>
+                <div class="hex-screw absolute top-2.5 right-2.5 sm:top-3.5 sm:right-3.5"></div>
+                <div class="hex-screw absolute bottom-2.5 left-2.5 sm:bottom-3.5 sm:left-3.5"></div>
+                <div class="hex-screw absolute bottom-2.5 right-2.5 sm:bottom-3.5 sm:right-3.5"></div>
+
+                <!-- Bovenrand merkplaatje op behuizing -->
+                <div class="flex items-center justify-between px-4 pb-2 text-[10px] sm:text-xs font-mono-tech tracking-widest text-slate-500 uppercase">
+                    <div class="flex items-center gap-2">
+                        <span id="bezelBrandTitle" class="text-slate-300 font-bold">SKYMATRIX // ADS-B</span>
+                        <span class="hidden sm:inline text-slate-600">•</span>
+                        <span id="bezelContextTag" class="text-amber-500/90">APELDOORN (NL)</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="bezelRightTag">0 VLUCHTEN</span>
+                        <span id="powerLed" class="inline-block w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_#10b981]"></span>
+                    </div>
+                </div>
+
+                <!-- Verzonken schermkader met het 128x64 LED Canvas -->
+                <div class="led-bezel-inner rounded-xl p-1.5 sm:p-2.5 relative overflow-hidden border border-slate-800/80">
+                    <canvas id="ledCanvas"></canvas>
+                    <!-- Subtiele glasglans -->
+                    <div class="led-glass-glare absolute inset-0 rounded-xl"></div>
+                </div>
+
+                <!-- Onderrand interactie-hint -->
+                <div class="flex items-center justify-between px-4 pt-2 text-[10px] font-mono-tech text-slate-500">
+                    <span id="bezelHintLeft">TIP: KLIK OP EEN VLUCHT VOOR TELEMETRIE</span>
+                    <span id="bezelModeTag" class="text-slate-400">WEERGAVE: AUTO</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Inklapbaar Bedieningspaneel -->
+        <section id="controlPanelWrapper" class="w-full mt-4 mb-10">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl overflow-hidden backdrop-blur-sm">
+                <!-- Paneel Header -->
+                <div class="px-4 sm:px-6 py-3.5 bg-slate-900 border-b border-slate-800/80 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                        </svg>
+                        <h2 id="panelHeaderTitle" class="text-sm font-semibold text-slate-100">Instellingen — Flight Radar (ADS-B)</h2>
+                    </div>
+                    <button id="togglePanelBtn" class="text-xs text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800/80 border border-slate-700/70 transition cursor-pointer">
+                        Inklappen
+                    </button>
+                </div>
+
+                <!-- Paneel Body -->
+                <div id="controlPanelBody" class="p-4 sm:p-6 space-y-6">
+
+                    <!-- ========================================================= -->
+                    <!-- SECTIE A: FLIGHT RADAR BEDIENING                          -->
+                    <!-- ========================================================= -->
+                    <div id="flightControlsSection" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- Kolom 1: Databron & Weergave -->
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">1. Databron (ADS-B)</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button id="btnFlightSourceLive" class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center justify-center gap-1.5 bg-emerald-500/20 text-emerald-300 border-emerald-500/50">
+                                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                        <span>LIVE OPENSKY</span>
+                                    </button>
+                                    <button id="btnFlightSourceSim" class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center justify-center gap-1.5 bg-slate-800 text-slate-300 border-slate-700">
+                                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                                        <span>NL SIMULATIE</span>
+                                    </button>
+                                </div>
+                                <p class="mt-1.5 text-[11px] text-slate-400 leading-relaxed">
+                                    Gebruikt OpenSky Network REST API met automatische fallback naar NL-luchtverkeer bij API-limieten.
+                                </p>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">2. Schermweergave</label>
+                                <div class="grid grid-cols-3 gap-1.5">
+                                    <button id="btnFlightViewBoard" class="py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-slate-800 text-slate-300 border-slate-700">
+                                        Vluchtbord
+                                    </button>
+                                    <button id="btnFlightViewRadar" class="py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-slate-800 text-slate-300 border-slate-700">
+                                        Radar
+                                    </button>
+                                    <button id="btnFlightViewAuto" class="py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-amber-500/20 text-amber-300 border-amber-500/50">
+                                        Auto (10s)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <button id="btnFlightSquawkAlert" class="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-800/70 transition cursor-pointer flex items-center justify-center gap-2">
+                                    <span>🚨 Simuleer Squawk 7700 Noodoproep</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Kolom 2: Ontvangstlocatie & Straal -->
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">3. Radar Positie</label>
+                                    <button id="btnUseGps" class="text-[11px] font-medium text-amber-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer">
+                                        <span>📍 Mijn GPS-locatie</span>
+                                    </button>
+                                </div>
+
+                                <select id="presetLocationSelect" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-500">
+                                    <option value="52.2112,5.9699,APELDOORN (NL)">Apeldoorn / Midden-NL (52.21, 5.97)</option>
+                                    <option value="52.3105,4.7683,SCHIPHOL (EHAM)">Amsterdam Schiphol — EHAM (52.31, 4.77)</option>
+                                    <option value="51.4501,5.3745,EINDHOVEN (EHEH)">Eindhoven Airport — EHEH (51.45, 5.37)</option>
+                                    <option value="51.9569,4.4372,ROTTERDAM (EHRD)">Rotterdam The Hague — EHRD (51.96, 4.44)</option>
+                                    <option value="50.9117,5.7701,MAASTRICHT (EHBK)">Maastricht Aachen — EHBK (50.91, 5.77)</option>
+                                    <option value="custom">Handmatige coördinaten...</option>
+                                </select>
+
+                                <div class="grid grid-cols-2 gap-2 mt-2">
+                                    <div>
+                                        <span class="block text-[10px] text-slate-500 mb-0.5">Latitude</span>
+                                        <input id="inputLat" type="number" step="0.0001" value="52.2112" class="w-full bg-slate-800/70 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs font-mono-tech text-slate-200 focus:outline-none focus:border-amber-500">
+                                    </div>
+                                    <div>
+                                        <span class="block text-[10px] text-slate-500 mb-0.5">Longitude</span>
+                                        <input id="inputLon" type="number" step="0.0001" value="5.9699" class="w-full bg-slate-800/70 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs font-mono-tech text-slate-200 focus:outline-none focus:border-amber-500">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between text-xs mb-1.5">
+                                    <span class="font-semibold uppercase tracking-wider text-slate-400">Scan-straal</span>
+                                    <span id="radiusValueLabel" class="font-mono-tech font-bold text-amber-400">60 km</span>
+                                </div>
+                                <input id="radiusSlider" type="range" min="15" max="150" step="5" value="60" class="w-full">
+                                <div class="flex justify-between text-[10px] font-mono-tech text-slate-500 mt-1">
+                                    <span>15 km</span>
+                                    <span>80 km</span>
+                                    <span>150 km</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Kolom 3: Geselecteerd Vliegtuig Telemetrie -->
+                        <div class="space-y-3">
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">4. Geselecteerde Vlucht</label>
+                            <div id="selectedAircraftCard" class="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800 font-mono-tech text-xs text-slate-300 space-y-1.5">
+                                <div class="text-slate-500">Klik op een toestel in het LED-display voor live vluchttelemetrie...</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- SECTIE B: FORMULA 1 RACE BOX BEDIENING                    -->
+                    <!-- ========================================================= -->
+                    <div id="f1ControlsSection" class="hidden grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- Kolom 1: F1 Sub-modus (Standen/Afteller vs Demo-Race) -->
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">1. Formula 1 Modus</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button id="btnF1ModeStandings" class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center justify-center gap-1.5 bg-red-500/20 text-red-300 border-red-500/50">
+                                        <span>🏆</span>
+                                        <span>STAND & AFTELLER</span>
+                                    </button>
+                                    <button id="btnF1ModeRace" class="py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center justify-center gap-1.5 bg-slate-800 text-slate-300 border-slate-700">
+                                        <span>🏁</span>
+                                        <span>DEMO RACE</span>
+                                    </button>
+                                </div>
+                                <p id="f1ApiStatusNote" class="mt-1.5 text-[11px] text-slate-400 leading-relaxed">
+                                    Haalt actuele standen en racekalender op via Jolpica F1 API (met ingebouwde seizoen-data fallback).
+                                </p>
+                            </div>
+
+                            <!-- Sub-optie bij Standen: Coureurs / Constructeurs / Auto -->
+                            <div id="f1StandingsSubControls">
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">2. Kampioenschap Weergave</label>
+                                <div class="grid grid-cols-3 gap-1.5">
+                                    <button id="btnF1TabDrivers" class="py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-slate-800 text-slate-300 border-slate-700">
+                                        Coureurs
+                                    </button>
+                                    <button id="btnF1TabConstructors" class="py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-slate-800 text-slate-300 border-slate-700">
+                                        Teams
+                                    </button>
+                                    <button id="btnF1TabAuto" class="py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-red-500/20 text-red-300 border-red-500/50">
+                                        Auto (8s)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Sub-optie bij Demo Race: TV Stream Delay -->
+                            <div id="f1DelayControl">
+                                <div class="flex justify-between text-xs mb-1.5">
+                                    <span class="font-semibold uppercase tracking-wider text-slate-400">TV Stream Delay Buffer</span>
+                                    <span id="f1DelayValueLabel" class="font-mono-tech font-bold text-red-400">0 sec</span>
+                                </div>
+                                <input id="f1DelaySlider" type="range" min="0" max="60" step="1" value="0" class="w-full">
+                                <p class="text-[10px] text-slate-500 mt-1">
+                                    Vertraagt de timing tower zodat hij synchroon loopt met Viaplay / F1 TV.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Kolom 2: Race Control Vlaggen & Acties -->
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">3. Race Control Vlaggen (Test / Demo)</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button data-flag="GREEN" class="f1-flag-btn py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer bg-emerald-500/20 text-emerald-300 border-emerald-500/50 flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-sm bg-emerald-400"></span>
+                                        <span>GREEN FLAG</span>
+                                    </button>
+                                    <button data-flag="YELLOW" class="f1-flag-btn py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer bg-slate-800 text-amber-300 border-slate-700 flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>
+                                        <span>YELLOW FLAG</span>
+                                    </button>
+                                    <button data-flag="VSC" class="f1-flag-btn py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer bg-slate-800 text-amber-300 border-slate-700 flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>
+                                        <span>VIRTUAL SC</span>
+                                    </button>
+                                    <button data-flag="SC" class="f1-flag-btn py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer bg-slate-800 text-orange-300 border-slate-700 flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-sm bg-orange-500"></span>
+                                        <span>SAFETY CAR</span>
+                                    </button>
+                                    <button data-flag="RED" class="f1-flag-btn col-span-2 py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer bg-slate-800 text-rose-400 border-slate-700 flex items-center justify-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span>
+                                        <span>RED FLAG (SESSIE GESTOPT)</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Kolom 3: Pitstops & Coureur Focus -->
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">4. Demo Race Acties</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button id="btnF1ForcePit" class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+                                        🔧 Pitstop (BOX BOX)
+                                    </button>
+                                    <button id="btnF1ForceOvertake" class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+                                        ⚡ Inhaalactie
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800 font-mono-tech text-xs text-slate-300">
+                                <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Geselecteerde Coureur / Info</div>
+                                <div id="f1SelectedDriverCard" class="text-[11px] text-slate-300">
+                                    Klik op een coureur in de timing tower om die rijder uit te lichten...
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ========================================================= -->
+                    <!-- GEDEELDE HARDWARE LED INSTELLINGEN (THEMA & GLOED)        -->
+                    <!-- ========================================================= -->
+                    <div class="pt-4 border-t border-slate-800/80 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Hardware LED Kleurprofiel</label>
+                            <div class="grid grid-cols-4 gap-2">
+                                <button data-theme="rgb" class="theme-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-amber-500/20 text-amber-300 border-amber-500/50 flex items-center justify-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-gradient-to-tr from-amber-500 via-emerald-400 to-cyan-400"></span>
+                                    <span>Full RGB</span>
+                                </button>
+                                <button data-theme="amber" class="theme-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-slate-800 text-slate-300 border-slate-700 flex items-center justify-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                                    <span>Amber</span>
+                                </button>
+                                <button data-theme="green" class="theme-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-slate-800 text-slate-300 border-slate-700 flex items-center justify-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                    <span>Groen</span>
+                                </button>
+                                <button data-theme="cyan" class="theme-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-slate-800 text-slate-300 border-slate-700 flex items-center justify-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                                    <span>Ice Blue</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs mb-1.5">
+                                <span class="font-semibold uppercase tracking-wider text-slate-400">LED Gloed & Helderheid</span>
+                                <span id="glowValueLabel" class="font-mono-tech font-bold text-amber-400">85%</span>
+                            </div>
+                            <input id="glowSlider" type="range" min="20" max="140" step="5" value="85" class="w-full">
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        /**
+         * ============================================================================
+         * DUAL-MODE 128x64 P2.5 RGB LED MATRIX BOX
+         * Modus 1: Flight Radar (ADS-B via OpenSky Network + NL Simulatie fallback)
+         * Modus 2: Formula 1 Race Box (Jolpica F1 Standen + Afteller + Demo Race)
+         * ============================================================================
+         */
+
+        const MATRIX_W = 128;
+        const MATRIX_H = 64;
+
+        // --- 1. CENTRALE APPLICATIESTATUS ---
+        const state = {
+            appMode: 'flight', // 'flight' of 'f1'
+            theme: 'rgb',      // 'rgb', 'amber', 'green', 'cyan'
+            glowIntensity: 0.85,
+            tickerOffset: 0,
+            hitboxes: [],
+
+            // Flight Radar status
+            flight: {
+                lat: 52.2112,
+                lon: 5.9699,
+                locationName: 'APELDOORN (NL)',
+                radiusKm: 60,
+                useLiveApi: true,
+                activeDataSource: 'SIM',
+                lastApiError: '',
+                viewMode: 'auto', // 'board', 'radar', 'auto'
+                currentScreen: 'board',
+                lastScreenSwitch: performance.now(),
+                aircraft: [],
+                selectedIcao: null,
+                radarAngle: 0,
+                emergencyTimer: 0
+            },
+
+            // Formula 1 status
+            f1: {
+                subMode: 'standings', // 'standings' of 'race'
+                standingsTab: 'auto', // 'drivers', 'constructors', 'auto'
+                activeStandingsScreen: 'drivers',
+                lastTabSwitch: performance.now(),
+                apiLoaded: false,
+                apiSourceLabel: 'FALLBACK DATA',
+                driversStandings: [],
+                constructorsStandings: [],
+                nextRace: null,
+
+                // Demo Race & TV Stream Delay buffer
+                flag: 'GREEN', // 'GREEN', 'YELLOW', 'VSC', 'SC', 'RED'
+                delaySeconds: 0,
+                raceHistoryBuffer: [], // Slaat snapshots op voor de TV delay-slider
+                liveDrivers: [],
+                lap: 14,
+                totalLaps: 52,
+                lapProgress: 0,
+                selectedCode: 'VER',
+                pageOffset: 0,
+                lastPageSwitch: performance.now(),
+                fastestLapHolder: 'NOR',
+                fastestLapTime: '1:18.412'
+            }
+        };
+
+        // Kleurthema's voor de LED-matrix
+        const THEMES = {
+            rgb: {
+                headerBg: '#111827',
+                headerText: '#38bdf8',
+                accent: '#f59e0b',
+                primaryText: '#ffffff',
+                secondaryText: '#94a3b8',
+                radarRing: '#064e3b',
+                radarSweep: '#10b981',
+                radarBlip: '#fbbf24',
+                tickerBg: '#0f172a',
+                tickerText: '#38bdf8'
+            },
+            amber: {
+                headerBg: '#271504',
+                headerText: '#fbbf24',
+                accent: '#f59e0b',
+                primaryText: '#fde68a',
+                secondaryText: '#d97706',
+                radarRing: '#451a03',
+                radarSweep: '#f59e0b',
+                radarBlip: '#fde68a',
+                tickerBg: '#1c0f03',
+                tickerText: '#fbbf24'
+            },
+            green: {
+                headerBg: '#042214',
+                headerText: '#34d399',
+                accent: '#10b981',
+                primaryText: '#a7f3d0',
+                secondaryText: '#059669',
+                radarRing: '#064e3b',
+                radarSweep: '#34d399',
+                radarBlip: '#a7f3d0',
+                tickerBg: '#03190f',
+                tickerText: '#34d399'
+            },
+            cyan: {
+                headerBg: '#082233',
+                headerText: '#38bdf8',
+                accent: '#0ea5e9',
+                primaryText: '#e0f2fe',
+                secondaryText: '#0284c7',
+                radarRing: '#0c4a6e',
+                radarSweep: '#38bdf8',
+                radarBlip: '#e0f2fe',
+                tickerBg: '#051724',
+                tickerText: '#7dd3fc'
+            }
+        };
+
+        // --- 2. ULTRASCHERPE 4x6 PIXEL FONT ---
+        const PIXEL_FONT_4X6 = {
+            '0': [0x6, 0x9, 0xB, 0xD, 0x9, 0x6],
+            '1': [0x2, 0x6, 0x2, 0x2, 0x2, 0x7],
+            '2': [0x6, 0x9, 0x1, 0x2, 0x4, 0xF],
+            '3': [0xE, 0x1, 0x6, 0x1, 0x9, 0x6],
+            '4': [0x2, 0x6, 0xA, 0xF, 0x2, 0x2],
+            '5': [0xF, 0x8, 0xE, 0x1, 0x9, 0x6],
+            '6': [0x6, 0x8, 0xE, 0x9, 0x9, 0x6],
+            '7': [0xF, 0x1, 0x2, 0x4, 0x4, 0x4],
+            '8': [0x6, 0x9, 0x6, 0x9, 0x9, 0x6],
+            '9': [0x6, 0x9, 0x9, 0x7, 0x1, 0x6],
+            'A': [0x6, 0x9, 0x9, 0xF, 0x9, 0x9],
+            'B': [0xE, 0x9, 0xE, 0x9, 0x9, 0xE],
+            'C': [0x7, 0x8, 0x8, 0x8, 0x8, 0x7],
+            'D': [0xE, 0x9, 0x9, 0x9, 0x9, 0xE],
+            'E': [0xF, 0x8, 0xE, 0x8, 0x8, 0xF],
+            'F': [0xF, 0x8, 0xE, 0x8, 0x8, 0x8],
+            'G': [0x7, 0x8, 0x8, 0xB, 0x9, 0x7],
+            'H': [0x9, 0x9, 0xF, 0x9, 0x9, 0x9],
+            'I': [0x7, 0x2, 0x2, 0x2, 0x2, 0x7],
+            'J': [0x3, 0x1, 0x1, 0x1, 0x9, 0x6],
+            'K': [0x9, 0xA, 0xC, 0xA, 0x9, 0x9],
+            'L': [0x8, 0x8, 0x8, 0x8, 0x8, 0xF],
+            'M': [0x9, 0xF, 0xF, 0x9, 0x9, 0x9],
+            'N': [0x9, 0xD, 0xF, 0xB, 0x9, 0x9],
+            'O': [0x6, 0x9, 0x9, 0x9, 0x9, 0x6],
+            'P': [0xE, 0x9, 0x9, 0xE, 0x8, 0x8],
+            'Q': [0x6, 0x9, 0x9, 0xB, 0xA, 0x5],
+            'R': [0xE, 0x9, 0x9, 0xE, 0xA, 0x9],
+            'S': [0x7, 0x8, 0x6, 0x1, 0x1, 0xE],
+            'T': [0xF, 0x4, 0x4, 0x4, 0x4, 0x4],
+            'U': [0x9, 0x9, 0x9, 0x9, 0x9, 0x6],
+            'V': [0x9, 0x9, 0x9, 0x9, 0x6, 0x6],
+            'W': [0x9, 0x9, 0x9, 0xF, 0xF, 0x9],
+            'X': [0x9, 0x9, 0x6, 0x6, 0x9, 0x9],
+            'Y': [0x9, 0x9, 0x6, 0x2, 0x2, 0x2],
+            'Z': [0xF, 0x1, 0x2, 0x4, 0x8, 0xF],
+            '-': [0x0, 0x0, 0xE, 0x0, 0x0, 0x0],
+            '+': [0x0, 0x4, 0xE, 0x4, 0x0, 0x0],
+            ':': [0x0, 0x4, 0x0, 0x0, 0x4, 0x0],
+            '.': [0x0, 0x0, 0x0, 0x0, 0x0, 0x4],
+            ',': [0x0, 0x0, 0x0, 0x0, 0x4, 0x8],
+            '/': [0x1, 0x2, 0x2, 0x4, 0x4, 0x8],
+            '!': [0x4, 0x4, 0x4, 0x4, 0x0, 0x4],
+            '?': [0x6, 0x9, 0x2, 0x4, 0x0, 0x4],
+            '(': [0x2, 0x4, 0x4, 0x4, 0x4, 0x2],
+            ')': [0x4, 0x2, 0x2, 0x2, 0x2, 0x4],
+            '^': [0x4, 0xA, 0x0, 0x0, 0x0, 0x0],
+            'v': [0x0, 0x0, 0x0, 0xA, 0x4, 0x0],
+            '•': [0x0, 0x0, 0x6, 0x6, 0x0, 0x0],
+            ' ': [0x0, 0x0, 0x0, 0x0, 0x0, 0x0]
+        };
+
+        // --- 3. VIRTUELE 128x64 FRAMEBUFFER & TEKENFUNCTIES ---
+        const buffer = new Array(MATRIX_W * MATRIX_H).fill(null);
+
+        function clearBuffer(color = null) {
+            buffer.fill(color);
+        }
+
+        function setPixel(x, y, color) {
+            const ix = Math.round(x);
+            const iy = Math.round(y);
+            if (ix >= 0 && ix < MATRIX_W && iy >= 0 && iy < MATRIX_H) {
+                buffer[iy * MATRIX_W + ix] = color;
+            }
+        }
+
+        function fillRect(x, y, w, h, color) {
+            for (let py = y; py < y + h; py++) {
+                for (let px = x; px < x + w; px++) {
+                    setPixel(px, py, color);
+                }
+            }
+        }
+
+        function drawHLine(x, y, len, color) {
+            for (let i = 0; i < len; i++) {
+                setPixel(x + i, y, color);
+            }
+        }
+
+        function drawRectOutline(x, y, w, h, color) {
+            drawHLine(x, y, w, color);
+            drawHLine(x, y + h - 1, w, color);
+            for (let py = y; py < y + h; py++) {
+                setPixel(x, py, color);
+                setPixel(x + w - 1, py, color);
+            }
+        }
+
+        function drawLine(x0, y0, x1, y1, color) {
+            x0 = Math.round(x0);
+            y0 = Math.round(y0);
+            x1 = Math.round(x1);
+            y1 = Math.round(y1);
+            const dx = Math.abs(x1 - x0);
+            const dy = Math.abs(y1 - y0);
+            const sx = x0 < x1 ? 1 : -1;
+            const sy = y0 < y1 ? 1 : -1;
+            let err = dx - dy;
+
+            while (true) {
+                setPixel(x0, y0, color);
+                if (x0 === x1 && y0 === y1) break;
+                const e2 = 2 * err;
+                if (e2 > -dy) {
+                    err -= dy;
+                    x0 += sx;
+                }
+                if (e2 < dx) {
+                    err += dx;
+                    y0 += sy;
+                }
+            }
+        }
+
+        function drawCircle(cx, cy, r, color) {
+            let x = r;
+            let y = 0;
+            let err = 0;
+            while (x >= y) {
+                setPixel(cx + x, cy + y, color);
+                setPixel(cx + y, cy + x, color);
+                setPixel(cx - y, cy + x, color);
+                setPixel(cx - x, cy + y, color);
+                setPixel(cx - x, cy - y, color);
+                setPixel(cx - y, cy - x, color);
+                setPixel(cx + y, cy - x, color);
+                setPixel(cx + x, cy - y, color);
+                y += 1;
+                if (err <= 0) err += 2 * y + 1;
+                if (err > 0) {
+                    x -= 1;
+                    err -= 2 * x + 1;
+                }
+            }
+        }
+
+        function drawText(text, x, y, color, maxWidth = 128) {
+            const upper = String(text).toUpperCase();
+            let cursorX = Math.round(x);
+            for (let i = 0; i < upper.length; i++) {
+                if (cursorX + 4 > x + maxWidth) break;
+                const ch = upper[i];
+                const glyph = PIXEL_FONT_4X6[ch] || PIXEL_FONT_4X6[' '];
+                for (let row = 0; row < 6; row++) {
+                    const bits = glyph[row];
+                    for (let col = 0; col < 4; col++) {
+                        if (bits & (1 << (3 - col))) {
+                            setPixel(cursorX + col, y + row, color);
+                        }
+                    }
+                }
+                cursorX += 5;
+            }
+            return cursorX;
+        }
+
+        // --- 4. GEO-WISKUNDE & FLIGHT RADAR ENGINE ---
+        function toRad(deg) { return (deg * Math.PI) / 180; }
+        function toDeg(rad) { return (rad * 180) / Math.PI; }
+
+        function calculateDistanceKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        }
+
+        function calculateBearing(lat1, lon1, lat2, lon2) {
+            const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+            const x =
+                Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+                Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+            return (toDeg(Math.atan2(y, x)) + 360) % 360;
+        }
+
+        function bearingToCompassNL(deg) {
+            const dirs = ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'];
+            return dirs[Math.round(deg / 45) % 8];
+        }
+
+        const SIM_FLEET_TEMPLATES = [
+            { callsign: 'KLM1042', origin: 'Netherlands', altFt: 34000, spdKts: 445, vRate: 0, squawk: '1000' },
+            { callsign: 'TRA5812', origin: 'Netherlands', altFt: 28500, spdKts: 420, vRate: -1200, squawk: '2143' },
+            { callsign: 'KLM641',  origin: 'Netherlands', altFt: 38000, spdKts: 485, vRate: 0, squawk: '1000' },
+            { callsign: 'BAW431',  origin: 'United Kingdom', altFt: 36000, spdKts: 455, vRate: 0, squawk: '4412' },
+            { callsign: 'DLH988',  origin: 'Germany', altFt: 24000, spdKts: 390, vRate: 1600, squawk: '1000' },
+            { callsign: 'RYR4109', origin: 'Ireland', altFt: 37000, spdKts: 460, vRate: 0, squawk: '5211' },
+            { callsign: 'CLX742',  origin: 'Luxembourg', altFt: 33000, spdKts: 475, vRate: 0, squawk: '3310' },
+            { callsign: 'PH-MMA',  origin: 'Netherlands', altFt: 1400, spdKts: 125, vRate: 0, squawk: '0020' },
+            { callsign: 'NAF41',   origin: 'Netherlands', altFt: 16500, spdKts: 490, vRate: 2200, squawk: '7001' }
+        ];
+
+        let simFleet = [];
+
+        function initSimulationFleet() {
+            const fl = state.flight;
+            simFleet = SIM_FLEET_TEMPLATES.map((tpl, idx) => {
+                const angle = (idx / SIM_FLEET_TEMPLATES.length) * Math.PI * 2 + Math.random() * 0.4;
+                const distKm = fl.radiusKm * (0.15 + Math.random() * 0.78);
+                const dLat = (distKm * Math.cos(angle)) / 111.32;
+                const dLon = (distKm * Math.sin(angle)) / (111.32 * Math.cos(toRad(fl.lat)));
+
+                return {
+                    icao24: (0x484000 + idx * 137).toString(16),
+                    callsign: tpl.callsign,
+                    originCountry: tpl.origin,
+                    lat: fl.lat + dLat,
+                    lon: fl.lon + dLon,
+                    altFt: tpl.altFt,
+                    speedKts: tpl.spdKts,
+                    heading: Math.floor(Math.random() * 360),
+                    verticalRate: tpl.vRate,
+                    squawk: tpl.squawk
+                };
+            });
+        }
+
+        function stepFlightSimulation(dt) {
+            const fl = state.flight;
+            if (simFleet.length === 0) initSimulationFleet();
+
+            simFleet.forEach((ac) => {
+                const kmPerSec = (ac.speedKts * 1.852) / 3600;
+                const distMovedKm = kmPerSec * dt * 4;
+                const rad = toRad(ac.heading);
+                ac.lat += (distMovedKm * Math.cos(rad)) / 111.32;
+                ac.lon += (distMovedKm * Math.sin(rad)) / (111.32 * Math.cos(toRad(ac.lat)));
+                ac.altFt = Math.max(800, Math.min(41000, ac.altFt + (ac.verticalRate / 60) * dt * 4));
+
+                const distFromHome = calculateDistanceKm(fl.lat, fl.lon, ac.lat, ac.lon);
+                if (distFromHome > fl.radiusKm * 1.1) {
+                    const bearingBack = calculateBearing(ac.lat, ac.lon, fl.lat, fl.lon);
+                    ac.heading = Math.round((bearingBack + (Math.random() * 40 - 20) + 360) % 360);
+                }
+            });
+
+            if (fl.emergencyTimer > 0) {
+                fl.emergencyTimer = Math.max(0, fl.emergencyTimer - dt);
+            }
+        }
+
+        function getProcessedSimAircraft() {
+            const fl = state.flight;
+            return simFleet
+                .map((ac, idx) => {
+                    const distKm = calculateDistanceKm(fl.lat, fl.lon, ac.lat, ac.lon);
+                    const bearing = calculateBearing(fl.lat, fl.lon, ac.lat, ac.lon);
+                    let squawk = ac.squawk;
+                    let altFt = Math.round(ac.altFt);
+
+                    if (fl.emergencyTimer > 0 && idx === 0) {
+                        squawk = '7700';
+                        altFt = 2200;
+                    }
+
+                    return {
+                        ...ac,
+                        altFt,
+                        squawk,
+                        distKm,
+                        bearing,
+                        compass: bearingToCompassNL(bearing)
+                    };
+                })
+                .filter((ac) => ac.distKm <= fl.radiusKm)
+                .sort((a, b) => a.distKm - b.distKm);
+        }
+
+        async function fetchFlightData() {
+            const fl = state.flight;
+            if (!fl.useLiveApi) {
+                fl.activeDataSource = 'SIM';
+                updateTopBadges();
+                return;
+            }
+
+            const latDelta = fl.radiusKm / 111.32;
+            const lonDelta = fl.radiusKm / (111.32 * Math.cos(toRad(fl.lat)));
+            const lamin = (fl.lat - latDelta).toFixed(4);
+            const lamax = (fl.lat + latDelta).toFixed(4);
+            const lomin = (fl.lon - lonDelta).toFixed(4);
+            const lomax = (fl.lon + lonDelta).toFixed(4);
+
+            const url = `https://opensky-network.org/api/states/all?lamin=${lamin}&lomin=${lomin}&lamax=${lamax}&lomax=${lomax}`;
+
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 7000);
+                const response = await fetch(url, { signal: controller.signal });
+                clearTimeout(timeoutId);
+
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+                const data = await response.json();
+                const states = data.states || [];
+
+                const parsed = states
+                    .filter((s) => s[5] !== null && s[6] !== null && !s[8])
+                    .map((s) => {
+                        const icao24 = s[0] || '000000';
+                        const callsign = (s[1] || icao24).trim() || 'UNKN';
+                        const originCountry = s[2] || 'Onbekend';
+                        const lon = s[5];
+                        const lat = s[6];
+                        const baroAltMeters = s[7] !== null ? s[7] : (s[13] || 0);
+                        const altFt = Math.round(baroAltMeters * 3.28084);
+                        const speedKts = Math.round((s[9] || 0) * 1.94384);
+                        const heading = Math.round(s[10] || 0);
+                        const verticalRate = Math.round((s[11] || 0) * 196.85);
+                        const squawk = s[14] || '----';
+                        const distKm = calculateDistanceKm(fl.lat, fl.lon, lat, lon);
+                        const bearing = calculateBearing(fl.lat, fl.lon, lat, lon);
+
+                        return {
+                            icao24, callsign, originCountry, lat, lon, altFt,
+                            speedKts, heading, verticalRate, squawk, distKm, bearing,
+                            compass: bearingToCompassNL(bearing)
+                        };
+                    })
+                    .filter((ac) => ac.distKm <= fl.radiusKm)
+                    .sort((a, b) => a.distKm - b.distKm);
+
+                fl.aircraft = parsed;
+                fl.activeDataSource = 'LIVE';
+                fl.lastApiError = '';
+                updateTopBadges();
+            } catch (err) {
+                fl.activeDataSource = 'SIM';
+                fl.lastApiError = err.message || 'API limiet';
+                updateTopBadges();
+            }
+        }
+
+        // --- 5. FORMULA 1 DATA & DEMO RACE ENGINE ---
+        // Actuele fallback-data (2026 line-up & teamkleuren) voor directe weergave
+        const F1_FALLBACK_DRIVERS = [
+            { pos: 1, code: 'VER', name: 'Max Verstappen', team: 'Red Bull', color: '#3671C6', points: 437 },
+            { pos: 2, code: 'NOR', name: 'Lando Norris', team: 'McLaren', color: '#FF8000', points: 398 },
+            { pos: 3, code: 'LEC', name: 'Charles Leclerc', team: 'Ferrari', color: '#E80020', points: 374 },
+            { pos: 4, code: 'PIA', name: 'Oscar Piastri', team: 'McLaren', color: '#FF8000', points: 332 },
+            { pos: 5, code: 'HAM', name: 'Lewis Hamilton', team: 'Ferrari', color: '#E80020', points: 318 },
+            { pos: 6, code: 'RUS', name: 'George Russell', team: 'Mercedes', color: '#27F4D2', points: 289 },
+            { pos: 7, code: 'ANT', name: 'Kimi Antonelli', team: 'Mercedes', color: '#27F4D2', points: 184 },
+            { pos: 8, code: 'ALO', name: 'Fernando Alonso', team: 'Aston Martin', color: '#229971', points: 126 },
+            { pos: 9, code: 'SAI', name: 'Carlos Sainz', team: 'Williams', color: '#64C4FF', points: 112 },
+            { pos: 10, code: 'GAS', name: 'Pierre Gasly', team: 'Alpine', color: '#0093CC', points: 78 }
+        ];
+
+        const F1_FALLBACK_CONSTRUCTORS = [
+            { pos: 1, short: 'MCLAREN', name: 'McLaren Formula 1', color: '#FF8000', points: 730 },
+            { pos: 2, short: 'FERRARI', name: 'Scuderia Ferrari', color: '#E80020', points: 692 },
+            { pos: 3, short: 'RED BULL', name: 'Red Bull Racing', color: '#3671C6', points: 548 },
+            { pos: 4, short: 'MERCEDES', name: 'Mercedes-AMG F1', color: '#27F4D2', points: 473 },
+            { pos: 5, short: 'ASTON', name: 'Aston Martin F1', color: '#229971', points: 168 },
+            { pos: 6, short: 'WILLIAMS', name: 'Williams Racing', color: '#64C4FF', points: 145 }
+        ];
+
+        const TEAM_COLORS_MAP = {
+            'red_bull': '#3671C6',
+            'mclaren': '#FF8000',
+            'ferrari': '#E80020',
+            'mercedes': '#27F4D2',
+            'aston_martin': '#229971',
+            'alpine': '#0093CC',
+            'williams': '#64C4FF',
+            'rb': '#6692FF',
+            'sauber': '#52E252',
+            'audi': '#F50537',
+            'haas': '#B6BABD',
+            'cadillac': '#D4AF37'
+        };
+
+        function getTeamColorById(constructorId, fallback = '#38bdf8') {
+            if (!constructorId) return fallback;
+            const key = constructorId.toLowerCase();
+            return TEAM_COLORS_MAP[key] || fallback;
+        }
+
+        function getDefaultNextRaceDate() {
+            // Standaard openingsrace in maart van het eerstvolgende seizoen (of huidig seizoen)
+            const now = new Date();
+            let year = now.getFullYear();
+            let target = new Date(Date.UTC(year, 2, 14, 5, 0, 0)); // 14 maart 05:00 UTC (Melbourne)
+            if (target.getTime() <= now.getTime()) {
+                target = new Date(Date.UTC(year + 1, 2, 14, 5, 0, 0));
+            }
+            return {
+                raceName: 'AUSTRALIAN GP',
+                circuitName: 'ALBERT PARK • MELBOURNE',
+                dateObj: target
+            };
+        }
+
+        function initF1State() {
+            const f1 = state.f1;
+            f1.driversStandings = [...F1_FALLBACK_DRIVERS];
+            f1.constructorsStandings = [...F1_FALLBACK_CONSTRUCTORS];
+            f1.nextRace = getDefaultNextRaceDate();
+
+            // Initialiseer live race-deelnemers voor de Demo Race
+            const compounds = ['S', 'M', 'M', 'S', 'H', 'M', 'M', 'H', 'S', 'M'];
+            f1.liveDrivers = F1_FALLBACK_DRIVERS.map((d, idx) => ({
+                code: d.code,
+                name: d.name,
+                team: d.team,
+                color: d.color,
+                gapSeconds: idx === 0 ? 0 : +(idx * 1.45 + Math.random() * 0.8).toFixed(1),
+                tyre: compounds[idx % compounds.length],
+                tyreAge: 4 + idx,
+                inPit: false,
+                pitTimer: 0,
+                lastLap: `1:18.${410 + idx * 85}`
+            }));
+
+            fetchF1JolpicaData();
+        }
+
+        async function fetchF1JolpicaData() {
+            const f1 = state.f1;
+            try {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 6500);
+
+                const [drvRes, conRes, calRes] = await Promise.all([
+                    fetch('https://api.jolpi.ca/ergast/f1/current/driverStandings.json', { signal: controller.signal }),
+                    fetch('https://api.jolpi.ca/ergast/f1/current/constructorStandings.json', { signal: controller.signal }),
+                    fetch('https://api.jolpi.ca/ergast/f1/current.json', { signal: controller.signal })
+                ]);
+                clearTimeout(timer);
+
+                if (drvRes.ok) {
+                    const drvJson = await drvRes.json();
+                    const list = drvJson?.MRData?.StandingsTable?.StandingsLists?.[0]?.DriverStandings;
+                    if (list && list.length > 0) {
+                        f1.driversStandings = list.slice(0, 10).map((item) => {
+                            const drv = item.Driver || {};
+                            const con = item.Constructors?.[0] || {};
+                            const code = drv.code || (drv.familyName || 'DRV').slice(0, 3).toUpperCase();
+                            return {
+                                pos: parseInt(item.position, 10) || 1,
+                                code,
+                                name: `${drv.givenName || ''} ${drv.familyName || ''}`.trim(),
+                                team: con.name || 'F1 Team',
+                                color: getTeamColorById(con.constructorId, '#38bdf8'),
+                                points: parseFloat(item.points) || 0
+                            };
+                        });
+                        f1.apiLoaded = true;
+                        f1.apiSourceLabel = 'JOLPICA F1 API';
+                    }
+                }
+
+                if (conRes.ok) {
+                    const conJson = await conRes.json();
+                    const cList = conJson?.MRData?.StandingsTable?.StandingsLists?.[0]?.ConstructorStandings;
+                    if (cList && cList.length > 0) {
+                        f1.constructorsStandings = cList.slice(0, 8).map((item) => {
+                            const con = item.Constructor || {};
+                            return {
+                                pos: parseInt(item.position, 10) || 1,
+                                short: (con.name || 'TEAM').toUpperCase().slice(0, 9),
+                                name: con.name || 'F1 Team',
+                                color: getTeamColorById(con.constructorId, '#f59e0b'),
+                                points: parseFloat(item.points) || 0
+                            };
+                        });
+                    }
+                }
+
+                if (calRes.ok) {
+                    const calJson = await calRes.json();
+                    const races = calJson?.MRData?.RaceTable?.Races || [];
+                    const nowMs = Date.now();
+                    const upcoming = races.find((r) => {
+                        const iso = `${r.date}T${r.time || '14:00:00Z'}`;
+                        return new Date(iso).getTime() > nowMs;
+                    });
+                    if (upcoming) {
+                        const iso = `${upcoming.date}T${upcoming.time || '14:00:00Z'}`;
+                        f1.nextRace = {
+                            raceName: (upcoming.raceName || 'NEXT GP').replace('Grand Prix', 'GP').toUpperCase(),
+                            circuitName: (upcoming.Circuit?.Location?.locality || upcoming.Circuit?.circuitName || 'CIRCUIT').toUpperCase(),
+                            dateObj: new Date(iso)
+                        };
+                    }
+                }
+                updateTopBadges();
+            } catch (e) {
+                // Behoud fallback data bij offline of trage API
+                f1.apiSourceLabel = 'F1 SEIZOEN DATA';
+                updateTopBadges();
+            }
+        }
+
+        // Demo-race simulatie stap (inhaalacties, pitstops, vlaggen, TV delay buffer)
+        let lastSimTick = performance.now();
+
+        function stepF1DemoRace(now, dt) {
+            const f1 = state.f1;
+
+            // Automatisch wisselen tussen Coureurs en Constructeurs in Standings-modus
+            if (f1.subMode === 'standings' && f1.standingsTab === 'auto' && now - f1.lastTabSwitch > 8000) {
+                f1.activeStandingsScreen = f1.activeStandingsScreen === 'drivers' ? 'constructors' : 'drivers';
+                f1.lastTabSwitch = now;
+            }
+
+            // Automatisch bladeren tussen P1-P5 en P6-P10 in Demo Race elke 7 sec
+            if (f1.subMode === 'race' && now - f1.lastPageSwitch > 7000) {
+                f1.pageOffset = f1.pageOffset === 0 ? 5 : 0;
+                f1.lastPageSwitch = now;
+            }
+
+            if (f1.subMode !== 'race') return;
+
+            // Snelheidsfactor afhankelijk van vlagstatus
+            let speedFactor = 1.0;
+            if (f1.flag === 'YELLOW') speedFactor = 0.7;
+            if (f1.flag === 'VSC') speedFactor = 0.45;
+            if (f1.flag === 'SC') speedFactor = 0.35;
+            if (f1.flag === 'RED') speedFactor = 0.0;
+
+            // Rondjes voortgang
+            if (speedFactor > 0) {
+                f1.lapProgress += dt * 0.08 * speedFactor;
+                if (f1.lapProgress >= 1) {
+                    f1.lapProgress = 0;
+                    f1.lap = f1.lap >= f1.totalLaps ? 1 : f1.lap + 1;
+                    f1.liveDrivers.forEach((d) => { d.tyreAge += 1; });
+                }
+            }
+
+            // Elke 1.2 seconde realistische gaten, pitstops & inhaalacties bijwerken
+            if (now - lastSimTick > 1200) {
+                lastSimTick = now;
+
+                if (f1.flag !== 'RED') {
+                    f1.liveDrivers.forEach((drv, idx) => {
+                        if (drv.inPit) {
+                            drv.pitTimer -= 1.2;
+                            drv.gapSeconds += 1.8;
+                            if (drv.pitTimer <= 0) {
+                                drv.inPit = false;
+                                drv.tyre = drv.tyre === 'S' ? 'M' : (drv.tyre === 'M' ? 'H' : 'S');
+                                drv.tyreAge = 0;
+                            }
+                            return;
+                        }
+
+                        if (idx > 0) {
+                            if (f1.flag === 'SC') {
+                                // Achter de Safety Car kruipt het veld dicht op elkaar
+                                const targetGap = idx * 0.65;
+                                drv.gapSeconds += (targetGap - drv.gapSeconds) * 0.25;
+                            } else if (f1.flag === 'GREEN') {
+                                // Kleine variaties in rondetijden
+                                const delta = (Math.random() - 0.52) * 0.35;
+                                drv.gapSeconds = Math.max(0.15, drv.gapSeconds + delta);
+
+                                // Kans op een echte inhaalactie als het gat < 0.35s is
+                                const ahead = f1.liveDrivers[idx - 1];
+                                if (!ahead.inPit && drv.gapSeconds < ahead.gapSeconds + 0.28 && Math.random() < 0.35) {
+                                    const tempGap = ahead.gapSeconds;
+                                    ahead.gapSeconds = +(tempGap + 0.35).toFixed(1);
+                                    drv.gapSeconds = tempGap;
+                                    f1.liveDrivers[idx - 1] = drv;
+                                    f1.liveDrivers[idx] = ahead;
+                                }
+                            }
+                        }
+                    });
+
+                    // Zorg dat P1 altijd gap 0 heeft en de rest netjes oploopt
+                    f1.liveDrivers.sort((a, b) => a.gapSeconds - b.gapSeconds);
+                    const leaderBase = f1.liveDrivers[0].gapSeconds;
+                    f1.liveDrivers.forEach((d, i) => {
+                        d.gapSeconds = i === 0 ? 0 : +Math.max(0.2, d.gapSeconds - leaderBase).toFixed(1);
+                    });
+
+                    // Af en toe een spontane pitstop
+                    if (f1.flag === 'GREEN' && Math.random() < 0.08) {
+                        triggerRandomF1Pitstop();
+                    }
+                }
+
+                // Sla een snapshot op in de TV Stream Delay Buffer
+                f1.raceHistoryBuffer.push({
+                    timestamp: now,
+                    flag: f1.flag,
+                    lap: f1.lap,
+                    drivers: JSON.parse(JSON.stringify(f1.liveDrivers))
+                });
+
+                // Houd maximaal 90 seconden aan historie vast
+                const cutoff = now - 90000;
+                while (f1.raceHistoryBuffer.length > 2 && f1.raceHistoryBuffer[0].timestamp < cutoff) {
+                    f1.raceHistoryBuffer.shift();
+                }
+            }
+        }
+
+        function triggerRandomF1Pitstop() {
+            const f1 = state.f1;
+            const candidates = f1.liveDrivers.filter((d) => !d.inPit);
+            if (candidates.length === 0) return;
+            const chosen = candidates[Math.floor(Math.random() * Math.min(6, candidates.length))];
+            chosen.inPit = true;
+            chosen.pitTimer = 4.5;
+        }
+
+        function triggerF1Overtake() {
+            const f1 = state.f1;
+            if (f1.liveDrivers.length < 2) return;
+            const idx = 1 + Math.floor(Math.random() * Math.min(4, f1.liveDrivers.length - 1));
+            const overtaking = f1.liveDrivers[idx];
+            const overtaken = f1.liveDrivers[idx - 1];
+            const oldGap = overtaken.gapSeconds;
+            overtaking.gapSeconds = oldGap;
+            overtaken.gapSeconds = +(oldGap + 0.4).toFixed(1);
+            f1.liveDrivers[idx - 1] = overtaking;
+            f1.liveDrivers[idx] = overtaken;
+        }
+
+        function getDelayedF1RaceSnapshot(now) {
+            const f1 = state.f1;
+            if (f1.delaySeconds <= 0 || f1.raceHistoryBuffer.length === 0) {
+                return { flag: f1.flag, lap: f1.lap, drivers: f1.liveDrivers };
+            }
+            const targetTime = now - f1.delaySeconds * 1000;
+            for (let i = f1.raceHistoryBuffer.length - 1; i >= 0; i--) {
+                if (f1.raceHistoryBuffer[i].timestamp <= targetTime) {
+                    return f1.raceHistoryBuffer[i];
+                }
+            }
+            return f1.raceHistoryBuffer[0];
+        }
+
+        // --- 6. RENDERING OP HET 128x64 LED SCHERM ---
+        function formatAltitudeShort(altFt) {
+            if (altFt >= 10000) return 'FL' + Math.round(altFt / 100).toString().padStart(3, '0');
+            return (altFt / 1000).toFixed(1) + 'K';
+        }
+
+        function checkFlightAlert(aircraftList) {
+            for (const ac of aircraftList) {
+                if (ac.squawk === '7700') {
+                    return { text: `SQUAWK 7700! ${ac.callsign}`, bg: '#dc2626', fg: '#ffffff' };
+                }
+                if (ac.squawk === '7600') {
+                    return { text: `SQUAWK 7600 ${ac.callsign}`, bg: '#ea580c', fg: '#ffffff' };
+                }
+            }
+            const low = aircraftList.find((ac) => ac.altFt > 0 && ac.altFt < 3000 && ac.distKm < 20);
+            if (low) {
+                return { text: `LAAGVLIEGER ${low.callsign} ${low.altFt}FT`, bg: '#d97706', fg: '#000000' };
+            }
+            return null;
+        }
+
+        // 6A. FLIGHT RADAR SCHERMEN
+        function renderFlightBoard(now, theme, alertObj) {
+            const fl = state.flight;
+            state.hitboxes = [];
+
+            if (alertObj) {
+                const blink = Math.floor(now / 350) % 2 === 0;
+                fillRect(0, 0, 128, 9, blink ? alertObj.bg : '#1f2937');
+                drawText(alertObj.text, 3, 2, blink ? alertObj.fg : '#fbbf24', 122);
+                if (blink) drawRectOutline(0, 0, 128, 64, '#ef4444');
+            } else {
+                fillRect(0, 0, 128, 9, theme.headerBg);
+                drawText('RADAR', 2, 2, theme.headerText, 28);
+                drawText(`${fl.radiusKm}KM`, 32, 2, theme.accent, 25);
+
+                const d = new Date();
+                const timeStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+                drawText(fl.activeDataSource, 75, 2, fl.activeDataSource === 'LIVE' ? '#34d399' : '#fbbf24', 22);
+                drawText(timeStr, 102, 2, '#e2e8f0', 25);
+            }
+
+            drawHLine(0, 9, 128, '#1e293b');
+            drawText('VLUCHT', 2, 11, '#64748b', 38);
+            drawText('HOOGTE', 46, 11, '#64748b', 32);
+            drawText('AFST', 84, 11, '#64748b', 24);
+            drawText('RIC', 112, 11, '#64748b', 15);
+            drawHLine(0, 18, 128, '#1e293b');
+
+            const visible = fl.aircraft.slice(0, 4);
+            if (visible.length === 0) {
+                drawText('GEEN TOESTELLEN IN', 14, 28, '#94a3b8', 105);
+                drawText(`STRAAL VAN ${fl.radiusKm} KM`, 22, 37, theme.accent, 95);
+            } else {
+                visible.forEach((ac, i) => {
+                    const rowY = 20 + i * 9;
+                    const isSel = ac.icao24 === fl.selectedIcao;
+                    if (isSel) fillRect(0, rowY - 1, 128, 8, '#1e293b');
+
+                    const csCol = ac.squawk === '7700' ? '#ef4444' : (isSel ? theme.accent : theme.primaryText);
+                    drawText(ac.callsign.slice(0, 8), 2, rowY, csCol, 40);
+
+                    const altCol = ac.altFt < 6000 ? '#fbbf24' : (ac.altFt < 20000 ? '#34d399' : '#38bdf8');
+                    drawText(formatAltitudeShort(ac.altFt), 46, rowY, altCol, 26);
+
+                    if (ac.verticalRate > 300) drawText('^', 73, rowY, '#34d399', 5);
+                    else if (ac.verticalRate < -300) drawText('v', 73, rowY, '#f87171', 5);
+
+                    const distStr = ac.distKm < 10 ? ac.distKm.toFixed(1) : Math.round(ac.distKm) + 'K';
+                    drawText(distStr, 83, rowY, theme.secondaryText, 24);
+                    drawText(ac.compass, 112, rowY, theme.accent, 15);
+
+                    state.hitboxes.push({ x: 0, y: rowY - 1, w: 128, h: 8, id: ac.icao24 });
+                });
+            }
+
+            // Onderste lichtkrant
+            fillRect(0, 56, 128, 8, theme.tickerBg);
+            drawHLine(0, 55, 128, '#1e293b');
+            const selected = fl.aircraft.find((a) => a.icao24 === fl.selectedIcao) || fl.aircraft[0];
+            let msg = 'GEEN ACTIEVE VLUCHTEN GEVONDEN - VERGROOT SCANSTRAAL   ***   ';
+            if (selected) {
+                const vSign = selected.verticalRate > 150 ? `+${selected.verticalRate}FPM` : (selected.verticalRate < -150 ? `${selected.verticalRate}FPM` : 'LEVEL');
+                msg = `${selected.callsign} • ${selected.originCountry} • ${selected.altFt}FT • ${selected.speedKts}KTS • HDG ${selected.heading} • ${vSign} • SQK ${selected.squawk}   ***   `;
+                updateSelectedAircraftCard(selected);
+            }
+            const totalW = msg.length * 5;
+            const sx = -Math.floor(state.tickerOffset % totalW);
+            drawText(msg, sx, 57, theme.tickerText, totalW + 128);
+            drawText(msg, sx + totalW, 57, theme.tickerText, totalW + 128);
+        }
+
+        function renderFlightRadarScope(now, theme, alertObj) {
+            const fl = state.flight;
+            state.hitboxes = [];
+
+            const cx = 33;
+            const cy = 31;
+            const maxR = 27;
+
+            drawCircle(cx, cy, maxR, theme.radarRing);
+            drawCircle(cx, cy, 18, theme.radarRing);
+            drawCircle(cx, cy, 9, theme.radarRing);
+            drawHLine(cx - maxR, cy, maxR * 2 + 1, '#0f2922');
+            for (let dy = -maxR; dy <= maxR; dy++) setPixel(cx, cy + dy, '#0f2922');
+
+            // Sweep lijn
+            for (let trail = 4; trail >= 0; trail--) {
+                const a = fl.radarAngle - trail * 0.12;
+                drawLine(cx, cy, cx + Math.cos(a) * maxR, cy + Math.sin(a) * maxR, trail === 0 ? theme.radarSweep : theme.radarRing);
+            }
+            setPixel(cx, cy, '#ffffff');
+
+            fl.aircraft.forEach((ac) => {
+                const ratio = Math.min(1, ac.distKm / fl.radiusKm);
+                const angleRad = toRad(ac.bearing - 90);
+                const px = Math.round(cx + Math.cos(angleRad) * (ratio * (maxR - 2)));
+                const py = Math.round(cy + Math.sin(angleRad) * (ratio * (maxR - 2)));
+                const isSel = ac.icao24 === fl.selectedIcao;
+                const col = ac.squawk === '7700' ? '#ef4444' : (isSel ? '#ffffff' : theme.radarBlip);
+
+                setPixel(px, py, col);
+                setPixel(px + 1, py, col);
+                if (isSel || ac.distKm < fl.radiusKm * 0.5) setPixel(px, py + 1, col);
+
+                const hdgRad = toRad(ac.heading - 90);
+                setPixel(px + Math.round(Math.cos(hdgRad) * 2), py + Math.round(Math.sin(hdgRad) * 2), theme.accent);
+
+                state.hitboxes.push({ x: px - 3, y: py - 3, w: 7, h: 7, id: ac.icao24 });
+            });
+
+            if (alertObj) {
+                const blink = Math.floor(now / 350) % 2 === 0;
+                fillRect(65, 1, 62, 16, blink ? alertObj.bg : '#1f2937');
+                drawText('ALERT!', 67, 2, blink ? alertObj.fg : '#fbbf24', 58);
+                drawText(alertObj.text.slice(0, 12), 67, 9, blink ? alertObj.fg : '#ffffff', 58);
+            } else {
+                drawText('SCAN RADAR', 66, 2, theme.headerText, 60);
+                drawText(`BEREIK ${fl.radiusKm}KM`, 66, 9, theme.accent, 60);
+            }
+            drawHLine(65, 17, 62, '#1e293b');
+
+            fl.aircraft.slice(0, 3).forEach((ac, i) => {
+                const y = 20 + i * 11;
+                const isSel = ac.icao24 === fl.selectedIcao;
+                if (isSel) fillRect(65, y - 1, 62, 10, '#1e293b');
+                drawText(ac.callsign.slice(0, 7), 66, y, isSel ? theme.accent : theme.primaryText, 36);
+                drawText(`${Math.round(ac.distKm)}K`, 104, y, theme.secondaryText, 22);
+                drawText(`${formatAltitudeShort(ac.altFt)} ${ac.compass}`, 66, y + 5, '#34d399', 60);
+                state.hitboxes.push({ x: 65, y: y - 1, w: 62, h: 10, id: ac.icao24 });
+            });
+
+            // Lichtkrant
+            fillRect(0, 56, 128, 8, theme.tickerBg);
+            drawHLine(0, 55, 128, '#1e293b');
+            const selected = fl.aircraft.find((a) => a.icao24 === fl.selectedIcao) || fl.aircraft[0];
+            const msg = selected
+                ? `${selected.callsign} • ${selected.altFt}FT • ${selected.speedKts}KTS • ${selected.distKm.toFixed(1)}KM ${selected.compass}   ***   `
+                : 'RADAR SCAN ACTIEF...   ***   ';
+            const totalW = msg.length * 5;
+            const sx = -Math.floor(state.tickerOffset % totalW);
+            drawText(msg, sx, 57, theme.tickerText, totalW + 128);
+            drawText(msg, sx + totalW, 57, theme.tickerText, totalW + 128);
+        }
+
+        // 6B. FORMULA 1 SCHERMEN
+        function renderF1StandingsScreen(now, theme) {
+            const f1 = state.f1;
+            state.hitboxes = [];
+
+            // Header met F1 rood accent
+            fillRect(0, 0, 128, 9, '#1f070a');
+            fillRect(2, 2, 2, 5, '#ef4444');
+            drawText('F1', 6, 2, '#ef4444', 12);
+
+            const isDrivers = f1.activeStandingsScreen === 'drivers';
+            drawText(isDrivers ? 'COUREURS WK' : 'CONSTRUCTEURS', 22, 2, '#ffffff', 75);
+            drawText(isDrivers ? '1/2' : '2/2', 111, 2, '#94a3b8', 16);
+            drawHLine(0, 9, 128, '#334155');
+
+            // Top 4 rijen van het kampioenschap (y: 11..42)
+            if (isDrivers) {
+                const topDrivers = f1.driversStandings.slice(0, 4);
+                topDrivers.forEach((d, idx) => {
+                    const y = 11 + idx * 8;
+                    const isSel = d.code === f1.selectedCode;
+                    if (isSel) fillRect(0, y - 1, 128, 7, '#1e293b');
+
+                    // Positie
+                    drawText(`${d.pos}.`, 2, y, idx === 0 ? '#fbbf24' : '#94a3b8', 12);
+                    // Teamkleur balkje
+                    fillRect(14, y, 2, 6, d.color);
+                    // 3-letter code
+                    drawText(d.code, 19, y, '#ffffff', 18);
+                    // Team naam verkort
+                    drawText(d.team.slice(0, 10), 40, y, '#94a3b8', 52);
+                    // Punten rechts uitgelijnd
+                    const ptsStr = `${Math.round(d.points)}P`;
+                    drawText(ptsStr, 126 - ptsStr.length * 5, y, idx === 0 ? '#fbbf24' : '#38bdf8', 30);
+
+                    state.hitboxes.push({ x: 0, y: y - 1, w: 128, h: 7, id: d.code });
+                });
+            } else {
+                const topTeams = f1.constructorsStandings.slice(0, 4);
+                topTeams.forEach((c, idx) => {
+                    const y = 11 + idx * 8;
+                    drawText(`${c.pos}.`, 2, y, idx === 0 ? '#fbbf24' : '#94a3b8', 12);
+                    fillRect(14, y, 3, 6, c.color);
+                    drawText(c.short, 20, y, '#ffffff', 65);
+                    const ptsStr = `${Math.round(c.points)} PTS`;
+                    drawText(ptsStr, 126 - ptsStr.length * 5, y, idx === 0 ? '#fbbf24' : '#34d399', 42);
+                });
+            }
+
+            // Onderste sectie: Aftelklok naar de volgende Grand Prix (y: 44..63)
+            fillRect(0, 43, 128, 21, '#090d16');
+            drawHLine(0, 43, 128, '#ef4444');
+
+            const race = f1.nextRace || getDefaultNextRaceDate();
+            const diffMs = Math.max(0, race.dateObj.getTime() - Date.now());
+            const totalSec = Math.floor(diffMs / 1000);
+            const days = Math.floor(totalSec / 86400);
+            const hours = Math.floor((totalSec % 86400) / 3600);
+            const mins = Math.floor((totalSec % 3600) / 60);
+            const secs = totalSec % 60;
+
+            drawText('VOLGENDE:', 2, 45, '#94a3b8', 46);
+            drawText(race.raceName, 49, 45, '#fbbf24', 78);
+
+            const cdStr = `${String(days).padStart(3, '0')}D ${String(hours).padStart(2, '0')}U ${String(mins).padStart(2, '0')}M ${String(secs).padStart(2, '0')}S`;
+            drawText(cdStr, 14, 55, '#ffffff', 110);
+        }
+
+        function renderF1RaceScreen(now, theme) {
+            const f1 = state.f1;
+            state.hitboxes = [];
+
+            const snap = getDelayedF1RaceSnapshot(now);
+            const flag = snap.flag;
+
+            // 1. Vlaggen / Race Control Header Balk (y: 0..9)
+            const blink = Math.floor(now / 320) % 2 === 0;
+            if (flag === 'SC') {
+                fillRect(0, 0, 128, 9, blink ? '#f97316' : '#1e293b');
+                drawText('SAFETY CAR DEPLOYED', 14, 2, blink ? '#000000' : '#fb923c', 110);
+                if (blink) drawRectOutline(0, 0, 128, 64, '#f97316');
+            } else if (flag === 'VSC') {
+                fillRect(0, 0, 128, 9, blink ? '#eab308' : '#1e293b');
+                drawText('VIRTUAL SAFETY CAR', 16, 2, blink ? '#000000' : '#facc15', 105);
+                if (blink) drawRectOutline(0, 0, 128, 64, '#eab308');
+            } else if (flag === 'YELLOW') {
+                fillRect(0, 0, 128, 9, '#eab308');
+                drawText('YELLOW FLAG • SECTOR 2', 11, 2, '#000000', 112);
+                drawRectOutline(0, 0, 128, 64, '#eab308');
+            } else if (flag === 'RED') {
+                fillRect(0, 0, 128, 9, blink ? '#dc2626' : '#450a0a');
+                drawText('RED FLAG • RACE STOPPED', 8, 2, '#ffffff', 115);
+                drawRectOutline(0, 0, 128, 64, '#dc2626');
+            } else {
+                // Groene vlag / normale race header
+                fillRect(0, 0, 128, 9, '#09111e');
+                fillRect(2, 2, 3, 5, '#10b981');
+                drawText(`LAP ${snap.lap}/${f1.totalLaps}`, 8, 2, '#ffffff', 52);
+                if (f1.delaySeconds > 0) {
+                    drawText(`-${f1.delaySeconds}S`, 68, 2, '#f59e0b', 25);
+                }
+                drawText('GREEN', 98, 2, '#34d399', 28);
+            }
+
+            drawHLine(0, 9, 128, '#1e293b');
+
+            // 2. F1 Timing Tower (5 rijen van 9px hoog: y=11, 20, 29, 38, 47)
+            const startIdx = f1.pageOffset;
+            const slice = snap.drivers.slice(startIdx, startIdx + 5);
+
+            slice.forEach((drv, i) => {
+                const pos = startIdx + i + 1;
+                const y = 11 + i * 9;
+                const isSel = drv.code === f1.selectedCode;
+
+                if (isSel) {
+                    fillRect(0, y - 1, 128, 8, '#1e293b');
+                }
+
+                // Positie nummer (P1 in goud)
+                const posStr = pos < 10 ? ` ${pos}` : `${pos}`;
+                drawText(posStr, 1, y, pos === 1 ? '#fbbf24' : '#94a3b8', 11);
+
+                // Teamkleur verticaal balkje (2x6 px)
+                fillRect(13, y, 2, 6, drv.color);
+
+                // 3-letter Coureurscode
+                drawText(drv.code, 18, y, isSel ? '#fbbf24' : '#ffffff', 18);
+
+                // Bandencompound icoon (S=Rood, M=Geel, H=Wit)
+                let tyreCol = '#ffffff';
+                if (drv.tyre === 'S') tyreCol = '#ef4444';
+                else if (drv.tyre === 'M') tyreCol = '#facc15';
+                drawText(drv.tyre, 42, y, tyreCol, 6);
+
+                // Bandenleeftijd in rondjes subtiel
+                drawText(`${drv.tyreAge}L`, 51, y, '#64748b', 16);
+
+                // Interval / LEADER / PIT rechts uitgelijnd
+                let gapText = '';
+                let gapColor = '#34d399';
+                if (drv.inPit) {
+                    gapText = 'IN PIT';
+                    gapColor = '#f59e0b';
+                } else if (pos === 1) {
+                    gapText = 'LEADER';
+                    gapColor = '#fbbf24';
+                } else {
+                    gapText = `+${drv.gapSeconds.toFixed(1)}S`;
+                    gapColor = drv.gapSeconds < 1.0 ? '#38bdf8' : '#cbd5e1';
+                }
+
+                drawText(gapText, 126 - gapText.length * 5, y, gapColor, 46);
+
+                state.hitboxes.push({ x: 0, y: y - 1, w: 128, h: 8, id: drv.code });
+            });
+
+            // 3. Onderste Race Control Lichtkrant (y: 56..63)
+            fillRect(0, 56, 128, 8, '#0b0f19');
+            drawHLine(0, 55, 128, '#1e293b');
+
+            const selDrv = snap.drivers.find((d) => d.code === f1.selectedCode) || snap.drivers[0];
+            if (selDrv) updateF1DriverCard(selDrv);
+
+            const tickerMsg = selDrv
+                ? `FOCUS: ${selDrv.name.toUpperCase()} (${selDrv.team.toUpperCase()}) • BAND: ${selDrv.tyre} (${selDrv.tyreAge} RONDJES) • SNELSTE RONDE: ${f1.fastestLapHolder} ${f1.fastestLapTime}   ***   `
+                : `F1 LIVE TIMING TOWER • SNELSTE RONDE: ${f1.fastestLapHolder} ${f1.fastestLapTime}   ***   `;
+
+            const totalW = tickerMsg.length * 5;
+            const sx = -Math.floor(state.tickerOffset % totalW);
+            drawText(tickerMsg, sx, 57, '#e2e8f0', totalW + 128);
+            drawText(tickerMsg, sx + totalW, 57, '#e2e8f0', totalW + 128);
+        }
+
+        // --- 7. FYSIEKE RGB LED MATRIX CANVAS RENDERER ---
+        const canvas = document.getElementById('ledCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.max(320, Math.floor(rect.width * dpr));
+            canvas.height = Math.floor(canvas.width / 2);
+        }
+
+        function renderPhysicalLeds() {
+            const w = canvas.width;
+            const h = canvas.height;
+
+            ctx.fillStyle = '#030405';
+            ctx.fillRect(0, 0, w, h);
+
+            const cellW = w / MATRIX_W;
+            const cellH = h / MATRIX_H;
+            const dotRadius = Math.min(cellW, cellH) * 0.37;
+            const glow = state.glowIntensity;
+
+            // 1. Uitgeschakelde LED-diodes (donker PCB raster)
+            ctx.fillStyle = '#0c0f14';
+            ctx.beginPath();
+            for (let y = 0; y < MATRIX_H; y++) {
+                const cy = (y + 0.5) * cellH;
+                for (let x = 0; x < MATRIX_W; x++) {
+                    if (!buffer[y * MATRIX_W + x]) {
+                        const cx = (x + 0.5) * cellW;
+                        ctx.moveTo(cx + dotRadius, cy);
+                        ctx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
+                    }
+                }
+            }
+            ctx.fill();
+
+            // 2. Actieve RGB LED's met bloom-gloed
+            for (let y = 0; y < MATRIX_H; y++) {
+                const cy = (y + 0.5) * cellH;
+                for (let x = 0; x < MATRIX_W; x++) {
+                    const color = buffer[y * MATRIX_W + x];
+                    if (!color) continue;
+
+                    const cx = (x + 0.5) * cellW;
+
+                    if (glow > 0.25) {
+                        ctx.save();
+                        ctx.globalAlpha = Math.min(0.42, 0.24 * glow);
+                        ctx.fillStyle = color;
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, dotRadius * (1.75 + glow * 0.4), 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (glow > 0.7) {
+                        ctx.save();
+                        ctx.globalAlpha = 0.35;
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, dotRadius * 0.42, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                }
+            }
+        }
+
+        // --- 8. HOOFD RENDER-LOOP ---
+        let lastFrameTime = performance.now();
+
+        function mainLoop(now) {
+            const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+
+            clearBuffer(null);
+            const theme = THEMES[state.theme] || THEMES.rgb;
+            state.tickerOffset += dt * 18;
+
+            if (state.appMode === 'flight') {
+                const fl = state.flight;
+                if (fl.activeDataSource !== 'LIVE') {
+                    stepFlightSimulation(dt);
+                    fl.aircraft = getProcessedSimAircraft();
+                    updateTopBadges();
+                }
+
+                if (fl.viewMode === 'auto' && now - fl.lastScreenSwitch > 10000) {
+                    fl.currentScreen = fl.currentScreen === 'board' ? 'radar' : 'board';
+                    fl.lastScreenSwitch = now;
+                }
+
+                fl.radarAngle = (fl.radarAngle + dt * 1.6) % (Math.PI * 2);
+                const alertObj = checkFlightAlert(fl.aircraft);
+
+                if (fl.currentScreen === 'radar') {
+                    renderFlightRadarScope(now, theme, alertObj);
+                } else {
+                    renderFlightBoard(now, theme, alertObj);
+                }
+            } else {
+                // Formula 1 modus
+                stepF1DemoRace(now, dt);
+                if (state.f1.subMode === 'race') {
+                    renderF1RaceScreen(now, theme);
+                } else {
+                    renderF1StandingsScreen(now, theme);
+                }
+            }
+
+            renderPhysicalLeds();
+            requestAnimationFrame(mainLoop);
+        }
+
+        // --- 9. UI UPDATES & EVENT LISTENERS ---
+        function updateTopBadges() {
+            const dot = document.getElementById('sourceDot');
+            const label = document.getElementById('sourceLabel');
+            const bezelBrand = document.getElementById('bezelBrandTitle');
+            const bezelContext = document.getElementById('bezelContextTag');
+            const bezelRight = document.getElementById('bezelRightTag');
+            const bezelHint = document.getElementById('bezelHintLeft');
+            const bezelMode = document.getElementById('bezelModeTag');
+
+            if (state.appMode === 'flight') {
+                const fl = state.flight;
+                bezelBrand.textContent = 'SKYMATRIX // ADS-B';
+                bezelContext.textContent = fl.locationName;
+                bezelContext.className = 'text-amber-500/90';
+                bezelRight.textContent = `${fl.aircraft.length} VLUCHTEN`;
+                bezelHint.textContent = 'TIP: KLIK OP EEN VLUCHT VOOR TELEMETRIE';
+                bezelMode.textContent = `WEERGAVE: ${fl.viewMode.toUpperCase()}`;
+
+                if (fl.activeDataSource === 'LIVE') {
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                    label.textContent = 'LIVE OPENSKY ADS-B';
+                    label.className = 'text-emerald-300 font-semibold';
+                } else {
+                    dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                    label.textContent = 'NL RADAR SIMULATIE';
+                    label.className = 'text-amber-300 font-semibold';
+                }
+            } else {
+                const f1 = state.f1;
+                bezelBrand.textContent = 'PITWALL // F1 RACE BOX';
+                bezelContext.textContent = f1.subMode === 'race' ? 'LIVE DEMO GRAND PRIX' : 'KAMPIOENSCHAP & AFTELLER';
+                bezelContext.className = 'text-red-400';
+                bezelRight.textContent = f1.subMode === 'race' ? `LAP ${f1.lap}/${f1.totalLaps}` : f1.apiSourceLabel;
+                bezelHint.textContent = 'TIP: KLIK OP EEN COUREUR OM TE VOLGEN';
+                bezelMode.textContent = f1.subMode === 'race' ? `VLAG: ${f1.flag}` : 'MODUS: WK STAND';
+
+                dot.className = 'w-2 h-2 rounded-full bg-red-500 animate-pulse';
+                label.textContent = f1.subMode === 'race' ? 'F1 DEMO RACE ACTIEF' : f1.apiSourceLabel;
+                label.className = 'text-red-300 font-semibold';
+            }
+        }
+
+        function updateSelectedAircraftCard(ac) {
+            const card = document.getElementById('selectedAircraftCard');
+            if (!card || !ac) return;
+            card.innerHTML = `
+                <div class="flex items-center justify-between text-slate-100">
+                    <span class="font-bold text-amber-400 text-sm">${ac.callsign}</span>
+                    <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">ICAO: ${ac.icao24.toUpperCase()}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1 text-[11px] text-slate-400">
+                    <div>Hoogte: <span class="text-emerald-400 font-semibold">${ac.altFt.toLocaleString('nl-NL')} ft</span></div>
+                    <div>Snelheid: <span class="text-slate-200 font-semibold">${ac.speedKts} kts</span></div>
+                    <div>Afstand: <span class="text-slate-200 font-semibold">${ac.distKm.toFixed(1)} km (${ac.compass})</span></div>
+                    <div>Squawk: <span class="text-slate-200 font-semibold">${ac.squawk}</span></div>
+                </div>
+                <div class="text-[11px] text-slate-400 pt-0.5">Herkomst: <span class="text-slate-200">${ac.originCountry}</span></div>
+            `;
+        }
+
+        function updateF1DriverCard(drv) {
+            const card = document.getElementById('f1SelectedDriverCard');
+            if (!card || !drv) return;
+            const tyreName = drv.tyre === 'S' ? 'SOFT (Rood)' : (drv.tyre === 'M' ? 'MEDIUM (Geel)' : 'HARD (Wit)');
+            card.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-white">${drv.name} <span class="text-amber-400">(${drv.code})</span></span>
+                    <span class="text-slate-400">${drv.team}</span>
+                </div>
+                <div class="mt-1 text-slate-400">
+                    Banden: <span class="text-slate-200">${tyreName} • ${drv.tyreAge} rondjes oud</span>
+                </div>
+            `;
+        }
+
+        function switchMainAppMode(newMode) {
+            state.appMode = newMode;
+            state.tickerOffset = 0;
+
+            const btnFlight = document.getElementById('switchAppFlight');
+            const btnF1 = document.getElementById('switchAppF1');
+            const secFlight = document.getElementById('flightControlsSection');
+            const secF1 = document.getElementById('f1ControlsSection');
+            const panelTitle = document.getElementById('panelHeaderTitle');
+            const brandDot = document.getElementById('headerBrandDot');
+
+            if (newMode === 'flight') {
+                btnFlight.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                btnF1.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent';
+                secFlight.classList.remove('hidden');
+                secF1.classList.add('hidden');
+                panelTitle.textContent = 'Instellingen — Flight Radar (ADS-B)';
+                brandDot.className = 'inline-flex h-2.5 w-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_#f59e0b]';
+            } else {
+                btnF1.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer bg-red-500/20 text-red-300 border border-red-500/40';
+                btnFlight.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent';
+                secF1.classList.remove('hidden');
+                secFlight.classList.add('hidden');
+                panelTitle.textContent = 'Instellingen — Formula 1 Race Box';
+                brandDot.className = 'inline-flex h-2.5 w-2.5 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]';
+            }
+
+            updateTopBadges();
+        }
+
+        function setupEventListeners() {
+            // Hoofdmodus knoppen
+            document.getElementById('switchAppFlight').addEventListener('click', () => switchMainAppMode('flight'));
+            document.getElementById('switchAppF1').addEventListener('click', () => switchMainAppMode('f1'));
+
+            // Klik op het LED canvas (selecteert vliegtuig of F1-coureur)
+            canvas.addEventListener('click', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const mx = ((e.clientX - rect.left) / rect.width) * MATRIX_W;
+                const my = ((e.clientY - rect.top) / rect.height) * MATRIX_H;
+
+                const hit = state.hitboxes.find((b) => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
+                if (hit) {
+                    if (state.appMode === 'flight') {
+                        state.flight.selectedIcao = hit.id;
+                    } else {
+                        state.f1.selectedCode = hit.id;
+                    }
+                    state.tickerOffset = 0;
+                }
+            });
+
+            // --- FLIGHT RADAR EVENTS ---
+            const btnFlLive = document.getElementById('btnFlightSourceLive');
+            const btnFlSim = document.getElementById('btnFlightSourceSim');
+
+            btnFlLive.addEventListener('click', () => {
+                state.flight.useLiveApi = true;
+                btnFlLive.className = 'py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center justify-center gap-1.5 bg-emerald-500/20 text-emerald-300 border-emerald-500/50';
+                btnFlSim.className = 'py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center justify-center gap-1.5 bg-slate-800 text-slate-300 border-slate-700';
+                fetchFlightData();
+            });
+
+            btnFlSim.addEventListener('click', () => {
+                state.flight.useLiveApi = false;
+                state.flight.activeDataSource = 'SIM';
+                btnFlSim.className = 'py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center justify-center gap-1.5 bg-amber-500/20 text-amber-300 border-amber-500/50';
+                btnFlLive.className = 'py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center justify-center gap-1.5 bg-slate-800 text-slate-300 border-slate-700';
+                initSimulationFleet();
+                updateTopBadges();
+            });
+
+            const btnFlBoard = document.getElementById('btnFlightViewBoard');
+            const btnFlRadar = document.getElementById('btnFlightViewRadar');
+            const btnFlAuto = document.getElementById('btnFlightViewAuto');
+
+            function setFlightView(mode) {
+                state.flight.viewMode = mode;
+                state.flight.lastScreenSwitch = performance.now();
+                if (mode === 'board') state.flight.currentScreen = 'board';
+                if (mode === 'radar') state.flight.currentScreen = 'radar';
+
+                const act = 'py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-amber-500/20 text-amber-300 border-amber-500/50';
+                const inact = 'py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-slate-800 text-slate-300 border-slate-700';
+                btnFlBoard.className = mode === 'board' ? act : inact;
+                btnFlRadar.className = mode === 'radar' ? act : inact;
+                btnFlAuto.className = mode === 'auto' ? act : inact;
+                updateTopBadges();
+            }
+
+            btnFlBoard.addEventListener('click', () => setFlightView('board'));
+            btnFlRadar.addEventListener('click', () => setFlightView('radar'));
+            btnFlAuto.addEventListener('click', () => setFlightView('auto'));
+
+            document.getElementById('btnFlightSquawkAlert').addEventListener('click', () => {
+                state.flight.emergencyTimer = 15;
+                if (state.flight.activeDataSource === 'LIVE' && state.flight.aircraft.length > 0) {
+                    state.flight.aircraft[0].squawk = '7700';
+                    state.flight.aircraft[0].altFt = 2200;
+                }
+            });
+
+            const presetSelect = document.getElementById('presetLocationSelect');
+            const inputLat = document.getElementById('inputLat');
+            const inputLon = document.getElementById('inputLon');
+
+            function applyFlightLocation(lat, lon, name) {
+                state.flight.lat = parseFloat(lat);
+                state.flight.lon = parseFloat(lon);
+                state.flight.locationName = name;
+                inputLat.value = state.flight.lat.toFixed(4);
+                inputLon.value = state.flight.lon.toFixed(4);
+                initSimulationFleet();
+                fetchFlightData();
+                updateTopBadges();
+            }
+
+            presetSelect.addEventListener('change', (e) => {
+                if (e.target.value === 'custom') return;
+                const [lat, lon, name] = e.target.value.split(',');
+                applyFlightLocation(lat, lon, name);
+            });
+
+            inputLat.addEventListener('change', () => {
+                const lat = parseFloat(inputLat.value);
+                const lon = parseFloat(inputLon.value);
+                if (!isNaN(lat) && !isNaN(lon)) {
+                    presetSelect.value = 'custom';
+                    applyFlightLocation(lat, lon, `${lat.toFixed(2)}, ${lon.toFixed(2)}`);
+                }
+            });
+            inputLon.addEventListener('change', () => {
+                const lat = parseFloat(inputLat.value);
+                const lon = parseFloat(inputLon.value);
+                if (!isNaN(lat) && !isNaN(lon)) {
+                    presetSelect.value = 'custom';
+                    applyFlightLocation(lat, lon, `${lat.toFixed(2)}, ${lon.toFixed(2)}`);
+                }
+            });
+
+            document.getElementById('btnUseGps').addEventListener('click', () => {
+                if (!navigator.geolocation) return;
+                document.getElementById('bezelContextTag').textContent = 'GPS ZOEKEN...';
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        presetSelect.value = 'custom';
+                        applyFlightLocation(pos.coords.latitude, pos.coords.longitude, 'MIJN GPS LOCATIE');
+                    },
+                    () => {
+                        document.getElementById('bezelContextTag').textContent = 'GPS GEWEIGERD';
+                    }
+                );
+            });
+
+            const radiusSlider = document.getElementById('radiusSlider');
+            const radiusLabel = document.getElementById('radiusValueLabel');
+            radiusSlider.addEventListener('input', (e) => {
+                state.flight.radiusKm = parseInt(e.target.value, 10);
+                radiusLabel.textContent = `${state.flight.radiusKm} km`;
+            });
+            radiusSlider.addEventListener('change', () => {
+                initSimulationFleet();
+                fetchFlightData();
+            });
+
+            // --- FORMULA 1 EVENTS ---
+            const btnF1Standings = document.getElementById('btnF1ModeStandings');
+            const btnF1Race = document.getElementById('btnF1ModeRace');
+
+            function setF1SubMode(sub) {
+                state.f1.subMode = sub;
+                state.tickerOffset = 0;
+                const act = 'py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center justify-center gap-1.5 bg-red-500/20 text-red-300 border-red-500/50';
+                const inact = 'py-2 px-3 rounded-xl text-xs font-semibold border transition cursor-pointer flex items-center justify-center gap-1.5 bg-slate-800 text-slate-300 border-slate-700';
+                btnF1Standings.className = sub === 'standings' ? act : inact;
+                btnF1Race.className = sub === 'race' ? act : inact;
+                updateTopBadges();
+            }
+
+            btnF1Standings.addEventListener('click', () => setF1SubMode('standings'));
+            btnF1Race.addEventListener('click', () => setF1SubMode('race'));
+
+            const btnF1Drv = document.getElementById('btnF1TabDrivers');
+            const btnF1Con = document.getElementById('btnF1TabConstructors');
+            const btnF1TabAuto = document.getElementById('btnF1TabAuto');
+
+            function setF1StandingsTab(tab) {
+                state.f1.standingsTab = tab;
+                state.f1.lastTabSwitch = performance.now();
+                if (tab === 'drivers') state.f1.activeStandingsScreen = 'drivers';
+                if (tab === 'constructors') state.f1.activeStandingsScreen = 'constructors';
+
+                const act = 'py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-red-500/20 text-red-300 border-red-500/50';
+                const inact = 'py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-slate-800 text-slate-300 border-slate-700';
+                btnF1Drv.className = tab === 'drivers' ? act : inact;
+                btnF1Con.className = tab === 'constructors' ? act : inact;
+                btnF1TabAuto.className = tab === 'auto' ? act : inact;
+            }
+
+            btnF1Drv.addEventListener('click', () => setF1StandingsTab('drivers'));
+            btnF1Con.addEventListener('click', () => setF1StandingsTab('constructors'));
+            btnF1TabAuto.addEventListener('click', () => setF1StandingsTab('auto'));
+
+            // TV Stream Delay Slider
+            const f1DelaySlider = document.getElementById('f1DelaySlider');
+            const f1DelayLabel = document.getElementById('f1DelayValueLabel');
+            f1DelaySlider.addEventListener('input', (e) => {
+                state.f1.delaySeconds = parseInt(e.target.value, 10);
+                f1DelayLabel.textContent = `${state.f1.delaySeconds} sec`;
+            });
+
+            // Race Control Vlaggen
+            document.querySelectorAll('.f1-flag-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const flag = btn.dataset.flag;
+                    state.f1.flag = flag;
+                    // Schakel automatisch naar Demo Race zodat je de vlag direct op de timing tower ziet
+                    setF1SubMode('race');
+
+                    document.querySelectorAll('.f1-flag-btn').forEach((b) => {
+                        b.classList.remove('ring-2', 'ring-white/50', 'bg-slate-700');
+                    });
+                    btn.classList.add('ring-2', 'ring-white/50', 'bg-slate-700');
+                    updateTopBadges();
+                });
+            });
+
+            document.getElementById('btnF1ForcePit').addEventListener('click', () => {
+                setF1SubMode('race');
+                triggerRandomF1Pitstop();
+            });
+
+            document.getElementById('btnF1ForceOvertake').addEventListener('click', () => {
+                setF1SubMode('race');
+                triggerF1Overtake();
+            });
+
+            // --- GEDEELDE HARDWARE KNOPPEN ---
+            document.querySelectorAll('.theme-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.theme = btn.dataset.theme;
+                    document.querySelectorAll('.theme-btn').forEach((b) => {
+                        b.className = 'theme-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-slate-800 text-slate-300 border-slate-700 flex items-center justify-center gap-1.5';
+                    });
+                    btn.className = 'theme-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer bg-amber-500/20 text-amber-300 border-amber-500/50 flex items-center justify-center gap-1.5';
+                });
+            });
+
+            const glowSlider = document.getElementById('glowSlider');
+            const glowLabel = document.getElementById('glowValueLabel');
+            glowSlider.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value, 10);
+                state.glowIntensity = val / 100;
+                glowLabel.textContent = `${val}%`;
+            });
+
+            const togglePanelBtn = document.getElementById('togglePanelBtn');
+            const controlPanelBody = document.getElementById('controlPanelBody');
+            togglePanelBtn.addEventListener('click', () => {
+                const isHidden = controlPanelBody.classList.toggle('hidden');
+                togglePanelBtn.textContent = isHidden ? 'Uitklappen' : 'Inklappen';
+            });
+
+            // Scherm-modus (Kiosk / Fullscreen)
+            const enterKioskBtn = document.getElementById('enterKioskBtn');
+            const exitKioskBtn = document.getElementById('exitKioskBtn');
+
+            function setKioskMode(enabled) {
+                if (enabled) {
+                    document.body.classList.add('kiosk-active');
+                    exitKioskBtn.classList.remove('hidden');
+                    if (document.documentElement.requestFullscreen) {
+                        document.documentElement.requestFullscreen().catch(() => {});
+                    }
+                } else {
+                    document.body.classList.remove('kiosk-active');
+                    exitKioskBtn.classList.add('hidden');
+                    if (document.fullscreenElement && document.exitFullscreen) {
+                        document.exitFullscreen().catch(() => {});
+                    }
+                }
+                setTimeout(resizeCanvas, 50);
+            }
+
+            enterKioskBtn.addEventListener('click', () => setKioskMode(true));
+            exitKioskBtn.addEventListener('click', () => setKioskMode(false));
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && document.body.classList.contains('kiosk-active')) {
+                    setKioskMode(false);
+                }
+            });
+        }
+
+        // --- 10. INITIALISATIE ---
+        window.addEventListener('resize', resizeCanvas);
+
+        window.onload = function () {
+            resizeCanvas();
+            setupEventListeners();
+
+            // Initialiseer zowel Flight Radar als Formula 1
+            initSimulationFleet();
+            state.flight.aircraft = getProcessedSimAircraft();
+            initF1State();
+
+            updateTopBadges();
+
+            // Haal live vliegtuigdata op en ververs elke 12 sec
+            fetchFlightData();
+            setInterval(fetchFlightData, 12000);
+
+            // Start 60fps LED-matrix loop
+            requestAnimationFrame(mainLoop);
+        };
+    </script>
+</body>
+</html>
