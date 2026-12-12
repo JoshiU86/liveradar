@@ -336,7 +336,8 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80"><label class="text-xs font-semibold uppercase tracking-wider text-slate-300">⚽ Sport Live (competitie)</label><select id="sportLeagueSelect" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300"></select><span class="text-[11px] text-slate-500">Via ESPN-scoreboard, ververst elke 30 s</span></div>
-                    <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80"><label class="text-xs font-semibold uppercase tracking-wider text-slate-300">🚨 P2000-feed</label><input id="p2000FeedInput" type="text" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 w-56" placeholder="city/lichtenvoorde of region/haaglanden"><label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer"><input id="p2000JumpCb" type="checkbox" class="accent-amber-500">Spring naar P2000 bij nieuwe melding</label><span class="text-[11px] text-slate-500">Bron: alarmeringen.nl (RSS), elke 60 s</span></div>
+                    <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80"><label class="text-xs font-semibold uppercase tracking-wider text-slate-300">🚨 P2000-feed</label><input id="p2000FeedInput" type="text" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 w-56" placeholder="city/lichtenvoorde of region/haaglanden"><label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer"><input id="p2000JumpCb" type="checkbox" class="accent-amber-500">Spring naar P2000 bij nieuwe melding</label><label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer"><input id="p2000PrivCb" type="checkbox" class="accent-amber-500" checked>Huisnummers verbergen</label><span class="text-[11px] text-slate-500">Bron: alarmeringen.nl (RSS), elke 60 s</span></div>
+                    <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80"><label class="text-xs font-semibold uppercase tracking-wider text-slate-300">🏁 Endurance-klok</label><select id="raceName" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300"></select><input id="raceStart" type="datetime-local" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300"><select id="raceHours" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300"><option value="6">6 uur</option><option value="12">12 uur</option><option value="24">24 uur</option></select><label class="text-xs font-semibold uppercase tracking-wider text-slate-300 ml-4">🎨 Thema (T)</label><select id="themeSel" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300"></select><span class="text-[11px] text-slate-500">Tip: veeg links/rechts op het scherm om te wisselen</span></div>
                     <!-- RIJ 2 -->
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         <!-- Flight Radar Instellingen -->
@@ -423,7 +424,7 @@
         const MATRIX_W = 128;
         const MATRIX_H = 64;
         const STORAGE_KEY = 'led_matrix_tv_box_v1';
-        const VIEW_ORDER = ['flight', 'radar', 'f1', 'weather', 'clock', 'sport', 'p2000'];
+        const VIEW_ORDER = ['flight', 'radar', 'f1', 'weather', 'clock', 'sport', 'p2000', 'rain', 'table', 'race'];
 
         // --- 1. APPLICATIESTATUS ---
         const state = {
@@ -435,7 +436,7 @@
             // TV / Chromecast Auto-Cycle & OLED bescherming
             autoCycle: false,
             cycleIntervalSec: 20,
-            cyclePlaylist: ['flight', 'radar', 'f1', 'weather', 'clock', 'sport', 'p2000'],
+            cyclePlaylist: ['flight', 'radar', 'f1', 'weather', 'clock', 'sport', 'p2000', 'rain', 'table', 'race'],
             lastCycleSwitch: performance.now(),
             pixelShiftX: 0,
             pixelShiftY: 0,
@@ -1545,8 +1546,10 @@
                     const t2 = e.competitions?.[0]?.competitors || [];
                     const h = t2.find((x) => x.homeAway === 'home') || t2[0] || {}, a = t2.find((x) => x.homeAway === 'away') || t2[1] || {};
                     const st = e.status?.type || {};
-                    return { h: h.team?.abbreviation || h.team?.shortDisplayName || '?', a: a.team?.abbreviation || a.team?.shortDisplayName || '?', hs: h.score ?? '', as: a.score ?? '', state: st.state, clock: e.status?.displayClock, detail: st.shortDetail || '', date: e.date };
+                    return { id: e.id, h: h.team?.abbreviation || h.team?.shortDisplayName || '?', a: a.team?.abbreviation || a.team?.shortDisplayName || '?', hs: h.score ?? '', as: a.score ?? '', state: st.state, clock: e.status?.displayClock, detail: st.shortDetail || '', date: e.date };
                 }).sort((x, y) => (y.state === 'in') - (x.state === 'in'));
+                const prev = sport.prev, soc = /^(soccer|hockey)/.test(sport.league); sport.prev = {};
+                sport.games.forEach((m) => { const sc = m.hs + '-' + m.as; sport.prev[m.id] = sc; if (prev && soc && m.state === 'in' && prev[m.id] !== undefined && prev[m.id] !== sc) queueAlert('GOAL!', '#16a34a', `${m.h} ${m.hs}-${m.as} ${m.a}`); });
                 sport.ok = true;
             } catch (err) { sport.ok = false; }
         }
@@ -1574,7 +1577,7 @@
         }
 
         // --- P2000 (alarmeringen.nl RSS; direct, anders via CORS-proxy) ---
-        const p2000 = { feed: 'city/lichtenvoorde', items: [], ok: false, page: 0, pageAt: 0, lastKey: '', flashUntil: 0, jump: false };
+        const p2000 = { feed: 'city/lichtenvoorde', items: [], ok: false, page: 0, pageAt: 0, lastKey: '', flashUntil: 0, jump: false, priv: true };
         function parseRss(txt) {
             return [...new DOMParser().parseFromString(txt, 'text/xml').querySelectorAll('item')].map((i) => ({ t: i.querySelector('title')?.textContent || '', d: i.querySelector('pubDate')?.textContent || '' }));
         }
@@ -1589,11 +1592,11 @@
                 try {
                     const lijst = (await run()).filter((m) => m.t).slice(0, 12).map((m) => {
                         const dt = new Date(/Z|[+-]\d\d:?\d\d$|GMT/.test(m.d) ? m.d : m.d.replace(' ', 'T') + 'Z');
-                        return { ...m, time: isNaN(dt) ? '--:--' : dt.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) };
+                        return { ...m, t: p2000.priv ? stripAddr(m.t) : m.t, time: isNaN(dt) ? '--:--' : dt.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) };
                     });
                     if (!lijst.length) throw new Error('leeg');
                     const key = lijst[0].t + lijst[0].d;
-                    if (p2000.lastKey && key !== p2000.lastKey) { p2000.flashUntil = Date.now() + 10000; if (p2000.jump) setActiveView('p2000', true); }
+                    if (p2000.lastKey && key !== p2000.lastKey) { p2000.flashUntil = Date.now() + 10000; queueAlert('P2000', '#dc2626', lijst[0].t); if (p2000.jump) setActiveView('p2000', true); }
                     p2000.lastKey = key; p2000.items = lijst; p2000.ok = true; return;
                 } catch (e) { console.warn('P2000-bron mislukt:', e.message); }
             }
@@ -1624,6 +1627,135 @@
             const totalW = msg.length * 5, sx = -Math.floor(state.tickerOffset % totalW);
             drawText(msg, sx, 56, '#f87171', totalW + 128); drawText(msg, sx + totalW, 56, '#f87171', totalW + 128);
         }
+
+        // --- WACHTRIJ MET MELDINGEN (goal, P2000, regen) ---
+        const alerts = { q: [], cur: null, until: 0 };
+        function queueAlert(text, color, sub) { if (alerts.q.length < 5) alerts.q.push({ text, color, sub: sub || '' }); }
+        function drawAlerts(now) {
+            if (!alerts.cur && alerts.q.length) { alerts.cur = alerts.q.shift(); alerts.until = now + 6000; }
+            if (alerts.cur && now > alerts.until) alerts.cur = null;
+            const a = alerts.cur; if (!a) return;
+            const on = Math.floor(now / 350) % 2 === 0, t = a.text.slice(0, 24);
+            fillRect(0, 12, 128, 40, on ? a.color : '#000000'); drawHLine(0, 12, 128, '#ffffff'); drawHLine(0, 51, 128, '#ffffff');
+            drawText(t, Math.floor((128 - t.length * 5) / 2), 16, on ? '#000000' : a.color, 128);
+            wrapTxt(a.sub, 24).slice(0, 3).forEach((l, i) => drawText(l, Math.floor((128 - l.length * 5) / 2), 26 + i * 8, on ? '#000000' : '#ffffff', 128));
+        }
+        // --- THEMA'S ---
+        const THEMES = { kleur: null, amber: [255, 176, 0], groen: [57, 255, 20], wit: [235, 240, 255], blauw: [80, 170, 255] };
+        const ui = { theme: (() => { try { return localStorage.getItem('led_theme') || 'kleur'; } catch (e) { return 'kleur'; } })() };
+        if (THEMES[ui.theme] === undefined) ui.theme = 'kleur';
+        const themeCache = new Map();
+        function themed(c) {
+            const t = THEMES[ui.theme]; if (!t || c[0] !== '#') return c;
+            const k = ui.theme + c; let v = themeCache.get(k); if (v) return v;
+            const h = c.length === 4 ? '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : c;
+            const L = (0.3 * parseInt(h.slice(1, 3), 16) + 0.59 * parseInt(h.slice(3, 5), 16) + 0.11 * parseInt(h.slice(5, 7), 16)) / 255;
+            v = `rgb(${Math.round(t[0] * L)},${Math.round(t[1] * L)},${Math.round(t[2] * L)})`; themeCache.set(k, v); return v;
+        }
+        function setTheme(k) { ui.theme = k; try { localStorage.setItem('led_theme', k); } catch (e) {} const ts = document.getElementById('themeSel'); if (ts) ts.value = k; }
+        function cycleTheme() { const k = Object.keys(THEMES); setTheme(k[(k.indexOf(ui.theme) + 1) % k.length]); }
+        // --- P2000 PRIVACY ---
+        function stripAddr(t) {
+            return t.replace(/\b\d{4}\s?[A-Z]{2}\b/g, '').replace(/(\S+)\s+(\d{1,4}[a-zA-Z]?)(?=\s|$)/g, (m, w) => /^(P|A|B|PRIO|RIT|LAP)$/i.test(w) ? m : w).replace(/\s{2,}/g, ' ').trim();
+        }
+        // --- REGEN (Buienradar, anders Open-Meteo) ---
+        const rain = { vals: [], step: 5, ok: false, src: '', alertedAt: 0 };
+        async function fetchRain() {
+            const la = state.flight.lat.toFixed(2), lo = state.flight.lon.toFixed(2);
+            const bronnen = [
+                ['BUIENRADAR', 5, async () => {
+                    const v = (await getText(`https://gpsgadget.buienradar.nl/data/raintext?lat=${la}&lon=${lo}`)).trim().split(/\r?\n/).map((l) => l.split('|')).filter((a) => a.length === 2).map((a) => ({ mm: +a[0] ? Math.pow(10, (+a[0] - 109) / 32) : 0, t: a[1] }));
+                    if (!v.length) throw new Error('leeg'); return v;
+                }],
+                ['OPEN-METEO', 15, async () => {
+                    const m = (await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&minutely_15=precipitation&forecast_minutely_15=12&timezone=auto`)).minutely_15;
+                    return m.precipitation.slice(0, 8).map((x, i) => ({ mm: x * 4, t: m.time[i].slice(11, 16) }));
+                }]
+            ];
+            for (const [naam, step, run] of bronnen) {
+                try {
+                    rain.vals = await run(); rain.step = step; rain.src = naam; rain.ok = true;
+                    const idx = rain.vals.findIndex((v) => v.mm >= 0.1), now = Date.now();
+                    if (idx >= 1 && idx * step <= 30 && now - rain.alertedAt > 3600000) { rain.alertedAt = now; queueAlert('REGEN KOMT', '#2563eb', `NEERSLAG OVER CIRCA ${idx * step} MINUTEN`); }
+                    return;
+                } catch (e) { console.warn('Regenbron mislukt:', naam, e.message); }
+            }
+            rain.ok = false;
+        }
+        function renderRainView(now) {
+            state.hitboxes = [];
+            const v = rain.vals, n = v.length, idx = v.findIndex((x) => x.mm >= 0.1);
+            fillRect(0, 0, 128, 9, '#0a1628'); drawText('REGEN 2U', 2, 2, '#38bdf8', 42);
+            const stat = !n ? 'GEEN DATA' : idx === 0 ? 'REGEN NU' : idx > 0 ? `REGEN OVER ${idx * rain.step} MIN` : 'DROOG';
+            drawText(stat, 48, 2, idx === 0 ? '#60a5fa' : idx > 0 ? '#fbbf24' : '#34d399', 78); drawHLine(0, 9, 128, '#1e293b');
+            if (n) {
+                const slot = Math.floor(120 / n), bw = Math.max(2, slot - 1);
+                v.forEach((x, i) => {
+                    const h = x.mm > 0.02 ? Math.min(32, Math.round(Math.sqrt(x.mm) * 14) + 2) : 1;
+                    const col = x.mm < 0.1 ? '#334155' : x.mm < 0.5 ? '#38bdf8' : x.mm < 2.5 ? '#2563eb' : x.mm < 8 ? '#7c3aed' : '#ef4444';
+                    fillRect(4 + i * slot, 44 - h, bw, h, col);
+                });
+                drawHLine(2, 45, 124, '#475569');
+                drawText(v[0].t, 2, 48, '#94a3b8', 30); const l = v[n - 1].t; drawText(l, 126 - l.length * 5, 48, '#94a3b8', 30);
+                const tot = v.reduce((a, x) => a + x.mm * rain.step / 60, 0);
+                drawText(`TOTAAL ${tot.toFixed(1)} MM  ${rain.src}`, 2, 56, '#64748b', 124);
+            }
+        }
+        // --- COMPETITIETABEL (ESPN standings) ---
+        const table = { rows: [], ok: false, page: 0, pageAt: 0 };
+        async function fetchTable() {
+            try {
+                const j = await getJson(`https://site.api.espn.com/apis/v2/sports/${sport.league}/standings`);
+                const ent = (j.children && j.children[0] && j.children[0].standings && j.children[0].standings.entries) || (j.standings && j.standings.entries) || [];
+                table.rows = ent.map((e) => {
+                    const st = {}; (e.stats || []).forEach((x) => { st[x.name] = x.displayValue ?? x.value; });
+                    return { rank: +(st.rank || 0), t: e.team?.abbreviation || e.team?.shortDisplayName || '?', gp: st.gamesPlayed ?? '', pts: st.points ?? (st.wins !== undefined ? `${st.wins}-${st.losses}` : '') };
+                }).sort((a, b) => (a.rank || 99) - (b.rank || 99));
+                table.ok = table.rows.length > 0;
+            } catch (e) { table.ok = false; }
+        }
+        function renderTableView(now) {
+            state.hitboxes = [];
+            fillRect(0, 0, 128, 9, '#0b1a12'); drawText('STAND', 2, 2, '#34d399', 28); drawText(SPORT_LEAGUES[sport.league] || '', 32, 2, '#fbbf24', 74); drawHLine(0, 9, 128, '#1e293b');
+            const r = table.rows, per = 5, pages = Math.max(1, Math.ceil(r.length / per));
+            if (now - table.pageAt > 7000) { table.pageAt = now; table.page = (table.page + 1) % pages; }
+            const pg = table.page % pages; drawText(`${pg + 1}/${pages}`, 108, 2, '#94a3b8', 18);
+            if (!r.length) drawText(table.ok ? 'GEEN STAND' : 'GEEN DATA (OFFLINE)', 8, 28, '#94a3b8', 115);
+            drawText('#  TEAM   GS   PNT', 2, 12, '#64748b', 120);
+            r.slice(pg * per, pg * per + per).forEach((m, i) => {
+                const y = 21 + i * 8, c = m.rank === 1 ? '#fbbf24' : '#ffffff';
+                drawText(String(m.rank || '-'), 2, y, c, 12); drawText(m.t.slice(0, 5), 18, y, c, 28); drawText(String(m.gp), 62, y, '#94a3b8', 20); drawText(String(m.pts), 90, y, '#34d399', 36);
+            });
+        }
+        // --- ENDURANCE RACEKLOK ---
+        const race = (() => { let r = { name: '24H LE MANS', start: '', hours: 24 }; try { r = { ...r, ...JSON.parse(localStorage.getItem('led_race') || '{}') }; } catch (e) {} return r; })();
+        function fmtT(ms) { const t = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60), sec = t % 60, z = (x) => String(x).padStart(2, '0'); return { d, h, m, hms: `${z(h + d * 24)}:${z(m)}:${z(sec)}`, txt: `${d}D ${z(h)}U ${z(m)}M` }; }
+        function renderRaceView(now) {
+            state.hitboxes = [];
+            fillRect(0, 0, 128, 9, '#0b1020'); drawText('ENDURANCE', 2, 2, '#a78bfa', 50); drawText(race.name, 56, 2, '#fbbf24', 70); drawHLine(0, 9, 128, '#1e293b');
+            const st = Date.parse(race.start), dur = race.hours * 3600000;
+            if (isNaN(st)) { drawText('STEL DE STARTTIJD IN', 6, 24, '#94a3b8', 120); drawText('IN HET PANEEL', 6, 33, '#94a3b8', 120); return; }
+            const d = Date.now() - st; let label, left, col, prog;
+            if (d < 0) { label = 'START OVER'; left = -d; col = '#38bdf8'; prog = 0; }
+            else if (d < dur) { label = 'NOG TE GAAN'; left = dur - d; col = '#34d399'; prog = d / dur; }
+            else { label = 'FINISH'; left = 0; col = '#fbbf24'; prog = 1; }
+            const f = fmtT(left); drawText(label, Math.floor((128 - label.length * 5) / 2), 13, col, 128);
+            if (left < 86400000) {
+                const bw = [...f.hms].reduce((a, c) => a + BIG_DIGITS_7X12[c][0].length + 2, 0);
+                drawBigDigits(f.hms, Math.floor((128 - bw) / 2), 22, '#ffffff');
+            } else drawText(f.txt, Math.floor((128 - f.txt.length * 5) / 2), 26, '#ffffff', 128);
+            fillRect(4, 40, 120, 4, '#1e293b'); fillRect(4, 40, Math.round(120 * prog), 4, col);
+            const el = fmtT(Math.min(Math.max(d, 0), dur));
+            drawText(`GEREDEN ${el.hms.slice(0, 5)}`, 4, 48, '#94a3b8', 70); const u = `${Math.round(prog * 100)}%`; drawText(u, 124 - u.length * 5, 48, col, 30);
+            if (d >= 0 && d < dur && Math.floor(now / 700) % 2 === 0) fillRect(120, 3, 3, 3, '#ef4444');
+        }
+        // --- STATUS + HERLAAD ---
+        const bootAt = Date.now();
+        function updateSrcTag() {
+            const el = document.getElementById('srcTag'), fl = state.flight; if (!el) return;
+            el.textContent = `· VLUCHT ${fl.activeDataSource === 'LIVE' ? fl.liveSrc : 'SIM'} · P2000 ${p2000.ok ? 'OK' : 'UIT'} · SPORT ${sport.ok ? 'OK' : 'UIT'} · REGEN ${rain.ok ? rain.src : 'UIT'}`;
+        }
+        function softReload() { const t = new Date(); if (t.getHours() === 4 && t.getMinutes() === 0 && Date.now() - bootAt > 120000) location.reload(); }
 
         // --- 8. PIXEL-ART SCHERMOVERGANGEN & AUTO-CYCLE VOORTGANG ---
         function triggerScreenTransition(targetView) {
@@ -1701,8 +1833,8 @@
             for (let y = 0; y < MATRIX_H; y++) for (let x = 0; x < MATRIX_W; x++) { const cx = (x + 0.5) * cellW, cy = (y + 0.5) * cellH; o.moveTo(cx + r, cy); o.arc(cx, cy, r, 0, 7); }
             o.fill();
         }
-        function getSprite(color, cellW, cellH, glow) {
-            let sp = sprites.get(color); if (sp) return sp;
+        function getSprite(color0, cellW, cellH, glow) {
+            const color = themed(color0); let sp = sprites.get(color); if (sp) return sp;
             const r = Math.min(cellW, cellH) * 0.37, gr = r * (1.75 + glow * 0.4), sz = Math.ceil(gr * 2) + 2, c = sz / 2;
             const cv = document.createElement('canvas'); cv.width = cv.height = sz; const g = cv.getContext('2d');
             if (glow > 0.25) { g.globalAlpha = Math.min(0.42, 0.24 * glow); g.fillStyle = color; g.beginPath(); g.arc(c, c, gr, 0, 7); g.fill(); g.globalAlpha = 1; }
@@ -1711,6 +1843,7 @@
             sp = { cv, c }; sprites.set(color, sp); return sp;
         }
         function renderPhysicalLeds() {
+            drawAlerts(performance.now());
             const w = canvas.width, h = canvas.height, cellW = w / MATRIX_W, cellH = h / MATRIX_H, glow = state.glowIntensity;
             buildSprites(cellW, cellH, glow);
             const ox = state.pixelShiftX * cellW * 0.45, oy = state.pixelShiftY * cellH * 0.45;
@@ -1764,6 +1897,9 @@
             else if (state.activeView === 'clock') renderPixelClockView();
             else if (state.activeView === 'sport') renderSportView(now);
             else if (state.activeView === 'p2000') renderP2000View(now);
+            else if (state.activeView === 'rain') renderRainView(now);
+            else if (state.activeView === 'table') renderTableView(now);
+            else if (state.activeView === 'race') renderRaceView(now);
 
             renderTransitionOverlay(dt);
             renderAutoCycleProgressBar(now);
@@ -1899,7 +2035,7 @@
                 ctxTag.textContent = state.flight.locationName;
                 rightTag.textContent = `${state.weather.tempC.toFixed(1)}°C`;
             } else {
-                brand.textContent = state.activeView === 'sport' ? 'SCOREBOARD // LIVE' : state.activeView === 'p2000' ? 'P2000 // MELDINGEN' : 'CHRONO // LED';
+                brand.textContent = state.activeView === 'sport' ? 'SCOREBOARD // LIVE' : state.activeView === 'p2000' ? 'P2000 // MELDINGEN' : ({ rain: 'REGEN // RADAR', table: 'COMPETITIE // STAND', race: 'ENDURANCE // KLOK' }[state.activeView] || 'CHRONO // LED');
                 ctxTag.textContent = state.flight.locationName;
                 rightTag.textContent = state.autoCycle ? `AUTO ${state.cycleIntervalSec}S` : 'KLOK MODUS';
             }
@@ -1959,13 +2095,15 @@
                 if (e.key === 'ArrowRight') setActiveView(VIEW_ORDER[(vi + 1) % vn], true);
                 else if (e.key === 'ArrowLeft') setActiveView(VIEW_ORDER[(vi + vn - 1) % vn], true);
                 else if (e.key === 'Enter') setAutoCycle(!state.autoCycle);
-                else if (/^[1-7]$/.test(e.key)) setActiveView(VIEW_ORDER[+e.key - 1], true);
+                else if (/^[1-9]$/.test(e.key)) setActiveView(VIEW_ORDER[+e.key - 1], true);
+                else if (e.key === '0') setActiveView(VIEW_ORDER[9], true);
+                else if (e.key === 't' || e.key === 'T') cycleTheme();
             });
 
             // Kopieer TV-Link (?tv=1)
             document.getElementById('copyTvUrlBtn').addEventListener('click', () => {
                 const baseUrl = window.location.href.split('?')[0];
-                const q = new URLSearchParams({ tv: '1', cycle: state.cycleIntervalSec, lat: state.flight.lat.toFixed(4), lon: state.flight.lon.toFixed(4), name: state.flight.locationName, radius: state.flight.radiusKm, glow: Math.round(state.glowIntensity * 100), delay: state.f1.delaySeconds, playlist: state.cyclePlaylist.join(','), league: sport.league, p2000: p2000.feed, p2000jump: p2000.jump ? '1' : '0' });
+                const q = new URLSearchParams({ tv: '1', cycle: state.cycleIntervalSec, lat: state.flight.lat.toFixed(4), lon: state.flight.lon.toFixed(4), name: state.flight.locationName, radius: state.flight.radiusKm, glow: Math.round(state.glowIntensity * 100), delay: state.f1.delaySeconds, playlist: state.cyclePlaylist.join(','), league: sport.league, p2000: p2000.feed, p2000jump: p2000.jump ? '1' : '0', p2000priv: p2000.priv ? '1' : '0', theme: ui.theme, race: race.name, start: race.start, hours: race.hours });
                 const tvUrl = `${baseUrl}?${q}`;
                 const tempInput = document.createElement('input');
                 tempInput.value = tvUrl;
@@ -2143,17 +2281,43 @@
             if (SPORT_LEAGUES[params.get('league')]) sport.league = params.get('league');
             if (params.get('p2000')) p2000.feed = params.get('p2000').replace(/[^a-z0-9\/-]/gi, '').toLowerCase();
             if (params.get('p2000jump') === '1') p2000.jump = true;
+            if (params.get('p2000priv') === '0') p2000.priv = false;
+            if (THEMES[params.get('theme')] !== undefined) ui.theme = params.get('theme');
+            if (params.get('race')) { race.name = params.get('race').slice(0, 20); race.start = params.get('start') || race.start; race.hours = num('hours') || race.hours; }
 
             if (!isNaN(urlCycle) && urlCycle >= 5 && urlCycle <= 120) {
                 state.cycleIntervalSec = urlCycle;
             }
 
             resizeCanvas();
+            const sBtn = document.querySelector('[data-view="sport"]'), sCb = document.querySelector('.cycle-cb[value="sport"]').closest('label');
+            [['rain', '🌧', 'REGEN'], ['table', '🏆', 'TABEL'], ['race', '🏁', 'ENDURANCE']].forEach(([k, ic, lb]) => {
+                const b = document.createElement('button'); b.dataset.view = k; b.className = sBtn.className; b.innerHTML = `<span>${ic}</span><span>${lb}</span>`; sBtn.parentNode.appendChild(b);
+                const l = sCb.cloneNode(true); l.querySelector('input').value = k; l.querySelector('span').textContent = `${ic} ${lb[0] + lb.slice(1).toLowerCase()}`; sCb.parentNode.appendChild(l);
+            });
             setupEventListeners();
+            document.getElementById('bezelModeTag').insertAdjacentHTML('afterend', ' <span id="srcTag" class="text-slate-500"></span>');
+            const rn = document.getElementById('raceName'), rs = document.getElementById('raceStart'), rh = document.getElementById('raceHours'), ts = document.getElementById('themeSel');
+            ['24H DAYTONA', '12H SEBRING', '24H LE MANS', '24H NURBURGRING', '24H SPA', 'EIGEN RACE'].forEach((n) => rn.add(new Option(n, n)));
+            if (![...rn.options].some((o) => o.value === race.name)) rn.add(new Option(race.name, race.name));
+            Object.keys(THEMES).forEach((k) => ts.add(new Option(k.toUpperCase(), k)));
+            rn.value = race.name; rs.value = race.start; rh.value = String(race.hours); ts.value = ui.theme;
+            const saveRace = () => { race.name = rn.value; race.start = rs.value; race.hours = +rh.value; try { localStorage.setItem('led_race', JSON.stringify(race)); } catch (e) {} };
+            [rn, rs, rh].forEach((el) => el.addEventListener('change', saveRace));
+            ts.addEventListener('change', () => setTheme(ts.value));
+            document.getElementById('p2000PrivCb').checked = p2000.priv;
+            document.getElementById('p2000PrivCb').addEventListener('change', (e) => { p2000.priv = e.target.checked; p2000.lastKey = ''; fetchP2000(); });
+            let sx0 = 0, sy0 = 0, swiped = false;
+            canvas.addEventListener('pointerdown', (e) => { sx0 = e.clientX; sy0 = e.clientY; swiped = false; });
+            canvas.addEventListener('pointerup', (e) => {
+                const dx = e.clientX - sx0, dy = e.clientY - sy0;
+                if (Math.abs(dx) > 60 && Math.abs(dy) < 50) { swiped = true; const i = VIEW_ORDER.indexOf(state.activeView); setActiveView(VIEW_ORDER[(i + (dx < 0 ? 1 : VIEW_ORDER.length - 1)) % VIEW_ORDER.length], true); }
+            });
+            canvas.addEventListener('click', (e) => { if (swiped) { e.stopImmediatePropagation(); swiped = false; } }, true);
             const lsel = document.getElementById('sportLeagueSelect');
             Object.entries(SPORT_LEAGUES).forEach(([k, v]) => lsel.add(new Option(v, k)));
             lsel.value = sport.league;
-            lsel.addEventListener('change', () => { sport.league = lsel.value; sport.page = 0; fetchSport(); });
+            lsel.addEventListener('change', () => { sport.league = lsel.value; sport.page = 0; sport.prev = null; fetchSport(); fetchTable(); });
             const pin = document.getElementById('p2000FeedInput'), pj = document.getElementById('p2000JumpCb');
             pin.value = p2000.feed; pj.checked = p2000.jump;
             pin.addEventListener('change', () => { p2000.feed = pin.value.trim().toLowerCase().replace(/[^a-z0-9\/-]/g, '') || 'city/lichtenvoorde'; p2000.items = []; p2000.lastKey = ''; fetchP2000(); });
@@ -2182,6 +2346,8 @@
             setInterval(fetchFlightData, 10000);
             fetchSport(); setInterval(fetchSport, 30000);
             fetchP2000(); setInterval(fetchP2000, 60000);
+            fetchRain(); setInterval(fetchRain, 300000); fetchTable(); setInterval(fetchTable, 300000);
+            setInterval(updateSrcTag, 3000); setInterval(softReload, 60000);
             setInterval(fetchWeatherData, 600000);
             setInterval(fetchF1JolpicaAndOpenF1, 1800000);
 
