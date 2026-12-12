@@ -337,7 +337,7 @@
 
                     <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80"><label class="text-xs font-semibold uppercase tracking-wider text-slate-300">⚽ Sport Live (competitie)</label><select id="sportLeagueSelect" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300"></select><span class="text-[11px] text-slate-500">Via ESPN-scoreboard, ververst elke 30 s</span></div>
                     <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80"><label class="text-xs font-semibold uppercase tracking-wider text-slate-300">🚨 P2000-feed</label><input id="p2000FeedInput" type="text" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 w-56" placeholder="city/lichtenvoorde of region/haaglanden"><label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer"><input id="p2000JumpCb" type="checkbox" class="accent-amber-500">Spring naar P2000 bij nieuwe melding</label><label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer"><input id="p2000PrivCb" type="checkbox" class="accent-amber-500" checked>Huisnummers verbergen</label><span class="text-[11px] text-slate-500">Bron: alarmeringen.nl (RSS), elke 60 s</span></div>
-                    <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80"><label class="text-xs font-semibold uppercase tracking-wider text-slate-300">🏁 Endurance-klok</label><select id="raceName" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300"></select><input id="raceStart" type="datetime-local" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300"><select id="raceHours" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300"><option value="6">6 uur</option><option value="12">12 uur</option><option value="24">24 uur</option></select><label class="text-xs font-semibold uppercase tracking-wider text-slate-300 ml-4">🎨 Thema (T)</label><select id="themeSel" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300"></select><span class="text-[11px] text-slate-500">Tip: veeg links/rechts op het scherm om te wisselen</span></div>
+                    <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80"><label class="text-xs font-semibold uppercase tracking-wider text-slate-300">🎨 Thema (T)</label><select id="themeSel" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300"></select><span class="text-[11px] text-slate-500">Tip: veeg links/rechts op het scherm om te wisselen</span></div>
                     <!-- RIJ 2 -->
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         <!-- Flight Radar Instellingen -->
@@ -424,7 +424,7 @@
         const MATRIX_W = 128;
         const MATRIX_H = 64;
         const STORAGE_KEY = 'led_matrix_tv_box_v1';
-        const VIEW_ORDER = ['flight', 'radar', 'f1', 'weather', 'clock', 'sport', 'p2000', 'rain', 'table', 'race'];
+        const VIEW_ORDER = ['flight', 'radar', 'f1', 'weather', 'clock', 'sport', 'p2000', 'rain', 'table'];
 
         // --- 1. APPLICATIESTATUS ---
         const state = {
@@ -436,7 +436,7 @@
             // TV / Chromecast Auto-Cycle & OLED bescherming
             autoCycle: false,
             cycleIntervalSec: 20,
-            cyclePlaylist: ['flight', 'radar', 'f1', 'weather', 'clock', 'sport', 'p2000', 'rain', 'table', 'race'],
+            cyclePlaylist: ['flight', 'radar', 'f1', 'weather', 'clock', 'sport', 'p2000', 'rain', 'table'],
             lastCycleSwitch: performance.now(),
             pixelShiftX: 0,
             pixelShiftY: 0,
@@ -834,16 +834,25 @@
             if (!fl.useLiveApi) { fl.activeDataSource = 'SIM'; updateBezelStatus(); return; }
             const nm = Math.min(250, Math.max(1, Math.round(fl.radiusKm / 1.852)));
             const pt = `${fl.lat.toFixed(4)}/${fl.lon.toFixed(4)}/${nm}`;
-            const bronnen = [
-                ['ADSB.LOL', async () => mapAdsbx((await getJson(`https://api.adsb.lol/v2/point/${pt}`)).ac || [], fl)],
-                ['AIRPLANES.LIVE', async () => mapAdsbx((await getJson(`https://api.airplanes.live/v2/point/${pt}`)).ac || [], fl)],
-                ['OPENSKY', () => fetchOpenSky(fl)]
-            ];
-            for (const [naam, run] of bronnen) {
-                try { fl.aircraft = await run(); fl.activeDataSource = 'LIVE'; fl.liveSrc = naam; updateBezelStatus(); return; }
-                catch (e) { console.warn('Vluchtbron mislukt:', naam, e.message); }
+            if (fl.lastPt !== pt) { fl.lastPt = pt; fl.nextTry = 0; }
+            if (fl.fetching || Date.now() < (fl.nextTry || 0)) return;
+            fl.fetching = true;
+            const bases = [['ADSB.LOL', `https://api.adsb.lol/v2/point/${pt}`], ['AIRPLANES.LIVE', `https://api.airplanes.live/v2/point/${pt}`]];
+            const cands = [], via = (u) => ui.proxy + (ui.proxy.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(u);
+            bases.forEach(([n, u]) => { if (ui.proxy) cands.push([n + ' PX0', via(u)]); cands.push([n, u]); });
+            bases.forEach(([n, u]) => { cands.push([n + ' PX1', 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u)]); cands.push([n + ' PX2', 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)]); });
+            cands.sort((a, b) => (b[0] === fl.okLabel) - (a[0] === fl.okLabel));
+            const errs = [], ok = (naam, lijst) => { fl.aircraft = lijst; fl.activeDataSource = 'LIVE'; fl.liveSrc = naam; fl.okLabel = naam; fl.lastErr = ''; fl.fetching = false; updateBezelStatus(); };
+            for (const [naam, url] of cands) {
+                try {
+                    const j = await getJson(url, 5000);
+                    if (!Array.isArray(j.ac)) throw new Error('geen ac-lijst');
+                    return ok(naam, mapAdsbx(j.ac, fl));
+                } catch (e) { errs.push(naam + ': ' + e.message); }
             }
-            fl.activeDataSource = 'SIM'; updateBezelStatus();
+            try { return ok('OPENSKY', await fetchOpenSky(fl)); } catch (e) { errs.push('OPENSKY: ' + e.message); }
+            fl.lastErr = errs.join(' | '); console.warn('Vluchtbronnen mislukt:', fl.lastErr);
+            fl.activeDataSource = 'SIM'; fl.nextTry = Date.now() + 30000; fl.fetching = false; updateBezelStatus();
         }
         async function fetchOpenSky(fl) {
             const latDelta = fl.radiusKm / 111.32;
@@ -1584,6 +1593,7 @@
         async function fetchP2000() {
             const raw = `https://alarmeringen.nl/feeds/${p2000.feed}.rss`;
             const wegen = [
+                ...(ui.proxy ? [async () => parseRss(await getText(ui.proxy + (ui.proxy.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(raw)))] : []),
                 async () => parseRss(await getText(raw)),
                 async () => ((await getJson(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(raw)}`)).items || []).map((i) => ({ t: i.title || '', d: i.pubDate || '' })),
                 async () => parseRss(await getText(`https://api.allorigins.win/raw?url=${encodeURIComponent(raw)}`))
@@ -1642,7 +1652,7 @@
         }
         // --- THEMA'S ---
         const THEMES = { kleur: null, amber: [255, 176, 0], groen: [57, 255, 20], wit: [235, 240, 255], blauw: [80, 170, 255] };
-        const ui = { theme: (() => { try { return localStorage.getItem('led_theme') || 'kleur'; } catch (e) { return 'kleur'; } })() };
+        const ui = { proxy: '', theme: (() => { try { return localStorage.getItem('led_theme') || 'kleur'; } catch (e) { return 'kleur'; } })() };
         if (THEMES[ui.theme] === undefined) ui.theme = 'kleur';
         const themeCache = new Map();
         function themed(c) {
@@ -1727,33 +1737,11 @@
                 drawText(String(m.rank || '-'), 2, y, c, 12); drawText(m.t.slice(0, 5), 18, y, c, 28); drawText(String(m.gp), 62, y, '#94a3b8', 20); drawText(String(m.pts), 90, y, '#34d399', 36);
             });
         }
-        // --- ENDURANCE RACEKLOK ---
-        const race = (() => { let r = { name: '24H LE MANS', start: '', hours: 24 }; try { r = { ...r, ...JSON.parse(localStorage.getItem('led_race') || '{}') }; } catch (e) {} return r; })();
-        function fmtT(ms) { const t = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60), sec = t % 60, z = (x) => String(x).padStart(2, '0'); return { d, h, m, hms: `${z(h + d * 24)}:${z(m)}:${z(sec)}`, txt: `${d}D ${z(h)}U ${z(m)}M` }; }
-        function renderRaceView(now) {
-            state.hitboxes = [];
-            fillRect(0, 0, 128, 9, '#0b1020'); drawText('ENDURANCE', 2, 2, '#a78bfa', 50); drawText(race.name, 56, 2, '#fbbf24', 70); drawHLine(0, 9, 128, '#1e293b');
-            const st = Date.parse(race.start), dur = race.hours * 3600000;
-            if (isNaN(st)) { drawText('STEL DE STARTTIJD IN', 6, 24, '#94a3b8', 120); drawText('IN HET PANEEL', 6, 33, '#94a3b8', 120); return; }
-            const d = Date.now() - st; let label, left, col, prog;
-            if (d < 0) { label = 'START OVER'; left = -d; col = '#38bdf8'; prog = 0; }
-            else if (d < dur) { label = 'NOG TE GAAN'; left = dur - d; col = '#34d399'; prog = d / dur; }
-            else { label = 'FINISH'; left = 0; col = '#fbbf24'; prog = 1; }
-            const f = fmtT(left); drawText(label, Math.floor((128 - label.length * 5) / 2), 13, col, 128);
-            if (left < 86400000) {
-                const bw = [...f.hms].reduce((a, c) => a + BIG_DIGITS_7X12[c][0].length + 2, 0);
-                drawBigDigits(f.hms, Math.floor((128 - bw) / 2), 22, '#ffffff');
-            } else drawText(f.txt, Math.floor((128 - f.txt.length * 5) / 2), 26, '#ffffff', 128);
-            fillRect(4, 40, 120, 4, '#1e293b'); fillRect(4, 40, Math.round(120 * prog), 4, col);
-            const el = fmtT(Math.min(Math.max(d, 0), dur));
-            drawText(`GEREDEN ${el.hms.slice(0, 5)}`, 4, 48, '#94a3b8', 70); const u = `${Math.round(prog * 100)}%`; drawText(u, 124 - u.length * 5, 48, col, 30);
-            if (d >= 0 && d < dur && Math.floor(now / 700) % 2 === 0) fillRect(120, 3, 3, 3, '#ef4444');
-        }
         // --- STATUS + HERLAAD ---
         const bootAt = Date.now();
         function updateSrcTag() {
             const el = document.getElementById('srcTag'), fl = state.flight; if (!el) return;
-            el.textContent = `· VLUCHT ${fl.activeDataSource === 'LIVE' ? fl.liveSrc : 'SIM'} · P2000 ${p2000.ok ? 'OK' : 'UIT'} · SPORT ${sport.ok ? 'OK' : 'UIT'} · REGEN ${rain.ok ? rain.src : 'UIT'}`;
+            el.textContent = `· VLUCHT ${fl.activeDataSource === 'LIVE' ? fl.liveSrc : 'SIM ✕ ' + (fl.lastErr || 'bezig...').slice(0, 110)} · P2000 ${p2000.ok ? 'OK' : 'UIT'} · SPORT ${sport.ok ? 'OK' : 'UIT'} · REGEN ${rain.ok ? rain.src : 'UIT'}`;
         }
         function softReload() { const t = new Date(); if (t.getHours() === 4 && t.getMinutes() === 0 && Date.now() - bootAt > 120000) location.reload(); }
 
@@ -1899,7 +1887,6 @@
             else if (state.activeView === 'p2000') renderP2000View(now);
             else if (state.activeView === 'rain') renderRainView(now);
             else if (state.activeView === 'table') renderTableView(now);
-            else if (state.activeView === 'race') renderRaceView(now);
 
             renderTransitionOverlay(dt);
             renderAutoCycleProgressBar(now);
@@ -1944,7 +1931,7 @@
                 if (typeof d.delaySeconds === 'number') state.f1.delaySeconds = d.delaySeconds;
                 if (typeof d.autoCycle === 'boolean') state.autoCycle = d.autoCycle;
                 if (typeof d.cycleIntervalSec === 'number') state.cycleIntervalSec = d.cycleIntervalSec;
-                if (Array.isArray(d.cyclePlaylist) && d.cyclePlaylist.length > 0) state.cyclePlaylist = d.cyclePlaylist;
+                if (Array.isArray(d.cyclePlaylist) && d.cyclePlaylist.length > 0) { state.cyclePlaylist = d.cyclePlaylist.filter((v) => VIEW_ORDER.includes(v)); if (!state.cyclePlaylist.length) state.cyclePlaylist = [...VIEW_ORDER]; }
             } catch (e) {}
         }
 
@@ -2035,7 +2022,7 @@
                 ctxTag.textContent = state.flight.locationName;
                 rightTag.textContent = `${state.weather.tempC.toFixed(1)}°C`;
             } else {
-                brand.textContent = state.activeView === 'sport' ? 'SCOREBOARD // LIVE' : state.activeView === 'p2000' ? 'P2000 // MELDINGEN' : ({ rain: 'REGEN // RADAR', table: 'COMPETITIE // STAND', race: 'ENDURANCE // KLOK' }[state.activeView] || 'CHRONO // LED');
+                brand.textContent = state.activeView === 'sport' ? 'SCOREBOARD // LIVE' : state.activeView === 'p2000' ? 'P2000 // MELDINGEN' : ({ rain: 'REGEN // RADAR', table: 'COMPETITIE // STAND' }[state.activeView] || 'CHRONO // LED');
                 ctxTag.textContent = state.flight.locationName;
                 rightTag.textContent = state.autoCycle ? `AUTO ${state.cycleIntervalSec}S` : 'KLOK MODUS';
             }
@@ -2096,14 +2083,13 @@
                 else if (e.key === 'ArrowLeft') setActiveView(VIEW_ORDER[(vi + vn - 1) % vn], true);
                 else if (e.key === 'Enter') setAutoCycle(!state.autoCycle);
                 else if (/^[1-9]$/.test(e.key)) setActiveView(VIEW_ORDER[+e.key - 1], true);
-                else if (e.key === '0') setActiveView(VIEW_ORDER[9], true);
                 else if (e.key === 't' || e.key === 'T') cycleTheme();
             });
 
             // Kopieer TV-Link (?tv=1)
             document.getElementById('copyTvUrlBtn').addEventListener('click', () => {
                 const baseUrl = window.location.href.split('?')[0];
-                const q = new URLSearchParams({ tv: '1', cycle: state.cycleIntervalSec, lat: state.flight.lat.toFixed(4), lon: state.flight.lon.toFixed(4), name: state.flight.locationName, radius: state.flight.radiusKm, glow: Math.round(state.glowIntensity * 100), delay: state.f1.delaySeconds, playlist: state.cyclePlaylist.join(','), league: sport.league, p2000: p2000.feed, p2000jump: p2000.jump ? '1' : '0', p2000priv: p2000.priv ? '1' : '0', theme: ui.theme, race: race.name, start: race.start, hours: race.hours });
+                const q = new URLSearchParams({ tv: '1', cycle: state.cycleIntervalSec, lat: state.flight.lat.toFixed(4), lon: state.flight.lon.toFixed(4), name: state.flight.locationName, radius: state.flight.radiusKm, glow: Math.round(state.glowIntensity * 100), delay: state.f1.delaySeconds, playlist: state.cyclePlaylist.join(','), league: sport.league, p2000: p2000.feed, p2000jump: p2000.jump ? '1' : '0', p2000priv: p2000.priv ? '1' : '0', proxy: ui.proxy, theme: ui.theme });
                 const tvUrl = `${baseUrl}?${q}`;
                 const tempInput = document.createElement('input');
                 tempInput.value = tvUrl;
@@ -2209,7 +2195,7 @@
 
             // Flight knoppen
             document.getElementById('btnFlightSourceLive').addEventListener('click', () => {
-                state.flight.useLiveApi = true;
+                state.flight.useLiveApi = true; state.flight.nextTry = 0;
                 fetchFlightData();
             });
             document.getElementById('btnFlightSourceSim').addEventListener('click', () => {
@@ -2282,8 +2268,8 @@
             if (params.get('p2000')) p2000.feed = params.get('p2000').replace(/[^a-z0-9\/-]/gi, '').toLowerCase();
             if (params.get('p2000jump') === '1') p2000.jump = true;
             if (params.get('p2000priv') === '0') p2000.priv = false;
+            if (/^https:\/\//.test(params.get('proxy') || '')) ui.proxy = params.get('proxy');
             if (THEMES[params.get('theme')] !== undefined) ui.theme = params.get('theme');
-            if (params.get('race')) { race.name = params.get('race').slice(0, 20); race.start = params.get('start') || race.start; race.hours = num('hours') || race.hours; }
 
             if (!isNaN(urlCycle) && urlCycle >= 5 && urlCycle <= 120) {
                 state.cycleIntervalSec = urlCycle;
@@ -2291,19 +2277,15 @@
 
             resizeCanvas();
             const sBtn = document.querySelector('[data-view="sport"]'), sCb = document.querySelector('.cycle-cb[value="sport"]').closest('label');
-            [['rain', '🌧', 'REGEN'], ['table', '🏆', 'TABEL'], ['race', '🏁', 'ENDURANCE']].forEach(([k, ic, lb]) => {
+            [['rain', '🌧', 'REGEN'], ['table', '🏆', 'TABEL']].forEach(([k, ic, lb]) => {
                 const b = document.createElement('button'); b.dataset.view = k; b.className = sBtn.className; b.innerHTML = `<span>${ic}</span><span>${lb}</span>`; sBtn.parentNode.appendChild(b);
                 const l = sCb.cloneNode(true); l.querySelector('input').value = k; l.querySelector('span').textContent = `${ic} ${lb[0] + lb.slice(1).toLowerCase()}`; sCb.parentNode.appendChild(l);
             });
             setupEventListeners();
             document.getElementById('bezelModeTag').insertAdjacentHTML('afterend', ' <span id="srcTag" class="text-slate-500"></span>');
-            const rn = document.getElementById('raceName'), rs = document.getElementById('raceStart'), rh = document.getElementById('raceHours'), ts = document.getElementById('themeSel');
-            ['24H DAYTONA', '12H SEBRING', '24H LE MANS', '24H NURBURGRING', '24H SPA', 'EIGEN RACE'].forEach((n) => rn.add(new Option(n, n)));
-            if (![...rn.options].some((o) => o.value === race.name)) rn.add(new Option(race.name, race.name));
+            const ts = document.getElementById('themeSel');
             Object.keys(THEMES).forEach((k) => ts.add(new Option(k.toUpperCase(), k)));
-            rn.value = race.name; rs.value = race.start; rh.value = String(race.hours); ts.value = ui.theme;
-            const saveRace = () => { race.name = rn.value; race.start = rs.value; race.hours = +rh.value; try { localStorage.setItem('led_race', JSON.stringify(race)); } catch (e) {} };
-            [rn, rs, rh].forEach((el) => el.addEventListener('change', saveRace));
+            ts.value = ui.theme;
             ts.addEventListener('change', () => setTheme(ts.value));
             document.getElementById('p2000PrivCb').checked = p2000.priv;
             document.getElementById('p2000PrivCb').addEventListener('change', (e) => { p2000.priv = e.target.checked; p2000.lastKey = ''; fetchP2000(); });
