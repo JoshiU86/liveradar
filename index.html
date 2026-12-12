@@ -150,6 +150,7 @@
                 <span>🕒</span><span>KLOK</span>
             </button>
             <button data-view="sport" class="main-view-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent"><span>⚽</span><span>SPORT</span></button>
+            <button data-view="p2000" class="main-view-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent"><span>🚨</span><span>P2000</span></button>
         </div>
 
         <!-- TV Auto-Cycle & Scherm-modus knoppen -->
@@ -284,7 +285,7 @@
                                 </label>
                                 <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-800/70 border border-slate-700/80 cursor-pointer hover:border-slate-600">
                                     <input type="checkbox" class="cycle-cb accent-amber-500 rounded" value="clock" checked>
-                                    <span>🕒 Pixel Klok</span></label><label class="flex items-center gap-2 p-2 rounded-xl bg-slate-800/70 border border-slate-700/80 cursor-pointer hover:border-slate-600"><input type="checkbox" class="cycle-cb accent-amber-500 rounded" value="sport" checked><span>⚽ Sport Live</span>
+                                    <span>🕒 Pixel Klok</span></label><label class="flex items-center gap-2 p-2 rounded-xl bg-slate-800/70 border border-slate-700/80 cursor-pointer hover:border-slate-600"><input type="checkbox" class="cycle-cb accent-amber-500 rounded" value="sport" checked><span>⚽ Sport Live</span></label><label class="flex items-center gap-2 p-2 rounded-xl bg-slate-800/70 border border-slate-700/80 cursor-pointer hover:border-slate-600"><input type="checkbox" class="cycle-cb accent-amber-500 rounded" value="p2000" checked><span>🚨 P2000</span>
                                 </label>
                             </div>
                         </div>
@@ -335,6 +336,7 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80"><label class="text-xs font-semibold uppercase tracking-wider text-slate-300">⚽ Sport Live (competitie)</label><select id="sportLeagueSelect" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300"></select><span class="text-[11px] text-slate-500">Via ESPN-scoreboard, ververst elke 30 s</span></div>
+                    <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80"><label class="text-xs font-semibold uppercase tracking-wider text-slate-300">🚨 P2000-feed</label><input id="p2000FeedInput" type="text" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 w-56" placeholder="city/lichtenvoorde of region/haaglanden"><label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer"><input id="p2000JumpCb" type="checkbox" class="accent-amber-500">Spring naar P2000 bij nieuwe melding</label><span class="text-[11px] text-slate-500">Bron: alarmeringen.nl (RSS), elke 60 s</span></div>
                     <!-- RIJ 2 -->
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         <!-- Flight Radar Instellingen -->
@@ -421,7 +423,7 @@
         const MATRIX_W = 128;
         const MATRIX_H = 64;
         const STORAGE_KEY = 'led_matrix_tv_box_v1';
-        const VIEW_ORDER = ['flight', 'radar', 'f1', 'weather', 'clock', 'sport'];
+        const VIEW_ORDER = ['flight', 'radar', 'f1', 'weather', 'clock', 'sport', 'p2000'];
 
         // --- 1. APPLICATIESTATUS ---
         const state = {
@@ -433,7 +435,7 @@
             // TV / Chromecast Auto-Cycle & OLED bescherming
             autoCycle: false,
             cycleIntervalSec: 20,
-            cyclePlaylist: ['flight', 'radar', 'f1', 'weather', 'clock', 'sport'],
+            cyclePlaylist: ['flight', 'radar', 'f1', 'weather', 'clock', 'sport', 'p2000'],
             lastCycleSwitch: performance.now(),
             pixelShiftX: 0,
             pixelShiftY: 0,
@@ -804,14 +806,45 @@
                 .sort((a, b) => a.distKm - b.distKm);
         }
 
+        async function getJson(url, ms = 7000) {
+            const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+            try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); }
+        }
+        async function getText(url, ms = 8000) {
+            const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+            try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.text(); } finally { clearTimeout(t); }
+        }
+        function mapAdsbx(list, fl) {
+            return list.filter((a) => a.lat != null && a.lon != null && a.alt_baro !== 'ground').map((a) => {
+                const callsign = (a.flight || a.r || a.hex || 'UNKN').trim() || 'UNKN';
+                const altFt = Math.round(typeof a.alt_baro === 'number' ? a.alt_baro : (a.alt_geom || 0));
+                const speedKts = Math.round(a.gs || 0), heading = Math.round(a.track || 0);
+                const verticalRate = Math.round(a.baro_rate ?? a.geom_rate ?? 0);
+                const distKm = calculateDistanceKm(fl.lat, fl.lon, a.lat, a.lon), bearing = calculateBearing(fl.lat, fl.lon, a.lat, a.lon);
+                let intel = enrichAircraftIntel(callsign, altFt, speedKts);
+                if (a.category === 'A7' && !intel.heli) intel = { ...intel, airline: 'HELIKOPTER / ROTOR', type: a.t || 'ROTORCRAFT', heli: true };
+                else if (a.t && !intel.heli) intel = { ...intel, type: a.t };
+                if ((a.dbFlags & 1) && !intel.heli) intel = { ...intel, airline: 'MILITAIR' };
+                return { icao24: a.hex || '000000', callsign, originCountry: a.r ? 'REG ' + a.r : 'Onbekend', lat: a.lat, lon: a.lon, altFt, speedKts, heading, verticalRate, squawk: a.squawk || '----', distKm, bearing, compass: bearingToCompassNL(bearing), intel };
+            }).filter((ac) => ac.distKm <= fl.radiusKm).sort((a, b) => a.distKm - b.distKm);
+        }
         async function fetchFlightData() {
             const fl = state.flight;
-            if (!fl.useLiveApi) {
-                fl.activeDataSource = 'SIM';
-                updateBezelStatus();
-                return;
+            if (!fl.useLiveApi) { fl.activeDataSource = 'SIM'; updateBezelStatus(); return; }
+            const nm = Math.min(250, Math.max(1, Math.round(fl.radiusKm / 1.852)));
+            const pt = `${fl.lat.toFixed(4)}/${fl.lon.toFixed(4)}/${nm}`;
+            const bronnen = [
+                ['ADSB.LOL', async () => mapAdsbx((await getJson(`https://api.adsb.lol/v2/point/${pt}`)).ac || [], fl)],
+                ['AIRPLANES.LIVE', async () => mapAdsbx((await getJson(`https://api.airplanes.live/v2/point/${pt}`)).ac || [], fl)],
+                ['OPENSKY', () => fetchOpenSky(fl)]
+            ];
+            for (const [naam, run] of bronnen) {
+                try { fl.aircraft = await run(); fl.activeDataSource = 'LIVE'; fl.liveSrc = naam; updateBezelStatus(); return; }
+                catch (e) { console.warn('Vluchtbron mislukt:', naam, e.message); }
             }
-
+            fl.activeDataSource = 'SIM'; updateBezelStatus();
+        }
+        async function fetchOpenSky(fl) {
             const latDelta = fl.radiusKm / 111.32;
             const lonDelta = fl.radiusKm / (111.32 * Math.cos(toRad(fl.lat)));
             const url = `https://opensky-network.org/api/states/all?lamin=${(fl.lat - latDelta).toFixed(4)}&lomin=${(fl.lon - lonDelta).toFixed(4)}&lamax=${(fl.lat + latDelta).toFixed(4)}&lomax=${(fl.lon + lonDelta).toFixed(4)}&extended=1`;
@@ -825,7 +858,7 @@
                 const data = await res.json();
                 const states = data.states || [];
 
-                fl.aircraft = states
+                return states
                     .filter((s) => s[5] !== null && s[6] !== null && !s[8])
                     .map((s) => {
                         const icao24 = s[0] || '000000';
@@ -850,12 +883,7 @@
                     .filter((ac) => ac.distKm <= fl.radiusKm)
                     .sort((a, b) => a.distKm - b.distKm);
 
-                fl.activeDataSource = 'LIVE';
-                updateBezelStatus();
-            } catch (e) {
-                fl.activeDataSource = 'SIM';
-                updateBezelStatus();
-            }
+                } catch (e) { throw e; }
         }
 
         // --- 5. FORMULA 1 ENGINE (OPENF1 LIVE + JOLPICA STANDINGS + DEMO RACE) ---
@@ -1545,6 +1573,58 @@
             drawText(msg, sx, 56, '#34d399', totalW + 128); drawText(msg, sx + totalW, 56, '#34d399', totalW + 128);
         }
 
+        // --- P2000 (alarmeringen.nl RSS; direct, anders via CORS-proxy) ---
+        const p2000 = { feed: 'city/lichtenvoorde', items: [], ok: false, page: 0, pageAt: 0, lastKey: '', flashUntil: 0, jump: false };
+        function parseRss(txt) {
+            return [...new DOMParser().parseFromString(txt, 'text/xml').querySelectorAll('item')].map((i) => ({ t: i.querySelector('title')?.textContent || '', d: i.querySelector('pubDate')?.textContent || '' }));
+        }
+        async function fetchP2000() {
+            const raw = `https://alarmeringen.nl/feeds/${p2000.feed}.rss`;
+            const wegen = [
+                async () => parseRss(await getText(raw)),
+                async () => ((await getJson(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(raw)}`)).items || []).map((i) => ({ t: i.title || '', d: i.pubDate || '' })),
+                async () => parseRss(await getText(`https://api.allorigins.win/raw?url=${encodeURIComponent(raw)}`))
+            ];
+            for (const run of wegen) {
+                try {
+                    const lijst = (await run()).filter((m) => m.t).slice(0, 12).map((m) => {
+                        const dt = new Date(/Z|[+-]\d\d:?\d\d$|GMT/.test(m.d) ? m.d : m.d.replace(' ', 'T') + 'Z');
+                        return { ...m, time: isNaN(dt) ? '--:--' : dt.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) };
+                    });
+                    if (!lijst.length) throw new Error('leeg');
+                    const key = lijst[0].t + lijst[0].d;
+                    if (p2000.lastKey && key !== p2000.lastKey) { p2000.flashUntil = Date.now() + 10000; if (p2000.jump) setActiveView('p2000', true); }
+                    p2000.lastKey = key; p2000.items = lijst; p2000.ok = true; return;
+                } catch (e) { console.warn('P2000-bron mislukt:', e.message); }
+            }
+            p2000.ok = false;
+        }
+        function wrapTxt(str, n) {
+            const L = ['']; str.toUpperCase().split(/\s+/).forEach((w) => { const j = (L[L.length - 1] + ' ' + w).trim(); if (j.length <= n) L[L.length - 1] = j; else L.push(w.slice(0, n)); });
+            return L;
+        }
+        function renderP2000View(now) {
+            state.hitboxes = [];
+            const fl = now < p2000.flashUntil && Math.floor(now / 400) % 2 === 0;
+            fillRect(0, 0, 128, 9, fl ? '#7f1d1d' : '#1a0b0b'); drawText('P2000', 2, 2, '#f87171', 28);
+            drawText(fl ? 'NIEUWE MELDING' : p2000.feed.replace(/^(city|region)\//, '').replace(/-/g, ' '), 32, 2, fl ? '#ffffff' : '#fbbf24', 76);
+            drawHLine(0, 9, 128, '#1e293b');
+            const it = p2000.items, per = 3, pages = Math.max(1, Math.ceil(it.length / per));
+            if (now - p2000.pageAt > 7000) { p2000.pageAt = now; p2000.page = (p2000.page + 1) % pages; }
+            const pg = p2000.page % pages; drawText(`${pg + 1}/${pages}`, 108, 2, '#94a3b8', 18);
+            if (!it.length) drawText(p2000.ok ? 'GEEN MELDINGEN' : 'GEEN DATA (OFFLINE)', 8, 28, '#94a3b8', 115);
+            it.slice(pg * per, pg * per + per).forEach((m, i) => {
+                const y = 12 + i * 14, u = m.t.toUpperCase();
+                const col = /AMBU|TRAUMA|LIFELINER|\b(A[12]|B[12])\b/.test(u) ? '#fbbf24' : /POLITIE|\bP\s?[12]\b/.test(u) ? '#60a5fa' : '#f87171';
+                fillRect(0, y, 1, 12, col); drawText(m.time, 3, y, '#94a3b8', 25);
+                wrapTxt(m.t, 19).slice(0, 2).forEach((l, k) => drawText(l, 32, y + k * 7, '#ffffff', 96));
+            });
+            fillRect(0, 55, 128, 8, '#0b1120'); drawHLine(0, 54, 128, '#1e293b');
+            const msg = (it[0] ? 'LAATSTE: ' + it[0].t : 'GEEN MELDINGEN') + '   ***   ';
+            const totalW = msg.length * 5, sx = -Math.floor(state.tickerOffset % totalW);
+            drawText(msg, sx, 56, '#f87171', totalW + 128); drawText(msg, sx + totalW, 56, '#f87171', totalW + 128);
+        }
+
         // --- 8. PIXEL-ART SCHERMOVERGANGEN & AUTO-CYCLE VOORTGANG ---
         function triggerScreenTransition(targetView) {
             const types = { flight: 'jet', radar: 'jet', f1: 'f1', weather: 'weather', clock: 'wipe' };
@@ -1683,6 +1763,7 @@
             else if (state.activeView === 'weather') renderWeatherView(now);
             else if (state.activeView === 'clock') renderPixelClockView();
             else if (state.activeView === 'sport') renderSportView(now);
+            else if (state.activeView === 'p2000') renderP2000View(now);
 
             renderTransitionOverlay(dt);
             renderAutoCycleProgressBar(now);
@@ -1818,7 +1899,7 @@
                 ctxTag.textContent = state.flight.locationName;
                 rightTag.textContent = `${state.weather.tempC.toFixed(1)}°C`;
             } else {
-                brand.textContent = state.activeView === 'sport' ? 'SCOREBOARD // LIVE' : 'CHRONO // LED';
+                brand.textContent = state.activeView === 'sport' ? 'SCOREBOARD // LIVE' : state.activeView === 'p2000' ? 'P2000 // MELDINGEN' : 'CHRONO // LED';
                 ctxTag.textContent = state.flight.locationName;
                 rightTag.textContent = state.autoCycle ? `AUTO ${state.cycleIntervalSec}S` : 'KLOK MODUS';
             }
@@ -1878,13 +1959,13 @@
                 if (e.key === 'ArrowRight') setActiveView(VIEW_ORDER[(vi + 1) % vn], true);
                 else if (e.key === 'ArrowLeft') setActiveView(VIEW_ORDER[(vi + vn - 1) % vn], true);
                 else if (e.key === 'Enter') setAutoCycle(!state.autoCycle);
-                else if (/^[1-6]$/.test(e.key)) setActiveView(VIEW_ORDER[+e.key - 1], true);
+                else if (/^[1-7]$/.test(e.key)) setActiveView(VIEW_ORDER[+e.key - 1], true);
             });
 
             // Kopieer TV-Link (?tv=1)
             document.getElementById('copyTvUrlBtn').addEventListener('click', () => {
                 const baseUrl = window.location.href.split('?')[0];
-                const q = new URLSearchParams({ tv: '1', cycle: state.cycleIntervalSec, lat: state.flight.lat.toFixed(4), lon: state.flight.lon.toFixed(4), name: state.flight.locationName, radius: state.flight.radiusKm, glow: Math.round(state.glowIntensity * 100), delay: state.f1.delaySeconds, playlist: state.cyclePlaylist.join(','), league: sport.league });
+                const q = new URLSearchParams({ tv: '1', cycle: state.cycleIntervalSec, lat: state.flight.lat.toFixed(4), lon: state.flight.lon.toFixed(4), name: state.flight.locationName, radius: state.flight.radiusKm, glow: Math.round(state.glowIntensity * 100), delay: state.f1.delaySeconds, playlist: state.cyclePlaylist.join(','), league: sport.league, p2000: p2000.feed, p2000jump: p2000.jump ? '1' : '0' });
                 const tvUrl = `${baseUrl}?${q}`;
                 const tempInput = document.createElement('input');
                 tempInput.value = tvUrl;
@@ -2060,6 +2141,8 @@
             const pl = (params.get('playlist') || '').split(',').filter((v) => VIEW_ORDER.includes(v));
             if (pl.length) state.cyclePlaylist = pl;
             if (SPORT_LEAGUES[params.get('league')]) sport.league = params.get('league');
+            if (params.get('p2000')) p2000.feed = params.get('p2000').replace(/[^a-z0-9\/-]/gi, '').toLowerCase();
+            if (params.get('p2000jump') === '1') p2000.jump = true;
 
             if (!isNaN(urlCycle) && urlCycle >= 5 && urlCycle <= 120) {
                 state.cycleIntervalSec = urlCycle;
@@ -2071,6 +2154,10 @@
             Object.entries(SPORT_LEAGUES).forEach(([k, v]) => lsel.add(new Option(v, k)));
             lsel.value = sport.league;
             lsel.addEventListener('change', () => { sport.league = lsel.value; sport.page = 0; fetchSport(); });
+            const pin = document.getElementById('p2000FeedInput'), pj = document.getElementById('p2000JumpCb');
+            pin.value = p2000.feed; pj.checked = p2000.jump;
+            pin.addEventListener('change', () => { p2000.feed = pin.value.trim().toLowerCase().replace(/[^a-z0-9\/-]/g, '') || 'city/lichtenvoorde'; p2000.items = []; p2000.lastKey = ''; fetchP2000(); });
+            pj.addEventListener('change', () => { p2000.jump = pj.checked; });
 
             initSimulationFleet();
             state.flight.aircraft = getProcessedSimAircraft();
@@ -2092,8 +2179,9 @@
             // Periodieke data-verversing
             fetchFlightData();
             fetchWeatherData();
-            setInterval(fetchFlightData, 30000);
+            setInterval(fetchFlightData, 10000);
             fetchSport(); setInterval(fetchSport, 30000);
+            fetchP2000(); setInterval(fetchP2000, 60000);
             setInterval(fetchWeatherData, 600000);
             setInterval(fetchF1JolpicaAndOpenF1, 1800000);
 
