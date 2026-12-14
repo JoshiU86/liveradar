@@ -858,6 +858,76 @@
             return f1.raceHistoryBuffer[0];
         }
 
+        function renderF1View(now) {
+            state.hitboxes = [];
+            const f1 = state.f1;
+            const right = (t, y, col) => drawText(t, 126 - t.length * 5, y, col, 128);
+            let footer, footerColor = '#f87171';
+
+            if (f1.subMode === 'race') {
+                const snap = getDelayedF1Snapshot(now);
+                const flagColors = { GREEN: '#16a34a', YELLOW: '#eab308', SC: '#eab308', VSC: '#eab308', RED: '#dc2626' };
+                const headText = snap.flag === 'YELLOW' || snap.flag === 'SC' ? '#000000' : '#ffffff';
+                fillRect(0, 0, 128, 9, flagColors[snap.flag] || '#16a34a');
+                drawText(`${snap.flag === 'GREEN' ? 'RACE' : snap.flag} DEMO`, 2, 2, headText, 60);
+                right(`LAP ${snap.lap}/${f1.totalLaps}`, 2, headText);
+
+                snap.drivers.slice(0, 6).forEach((d, i) => {
+                    const y = 11 + i * 7;
+                    if (d.code === f1.selectedCode) fillRect(0, y - 1, 128, 7, '#1e293b');
+                    drawText(String(i + 1), 2, y, '#94a3b8', 10);
+                    fillRect(10, y, 2, 6, d.color);
+                    drawText(d.code, 15, y, '#ffffff', 20);
+                    drawText(d.tyre, 42, y, d.tyre === 'S' ? '#ef4444' : d.tyre === 'M' ? '#facc15' : '#ffffff', 8);
+                    drawText(`${d.tyreAge}R`, 52, y, '#64748b', 20);
+                    right(d.inPit ? 'PIT' : i === 0 ? 'LEIDER' : `+${d.gapSeconds.toFixed(1)}`, y, d.inPit ? '#38bdf8' : '#fbbf24');
+                    state.hitboxes.push({ x: 0, y: y - 1, w: 128, h: 7, id: d.code });
+                });
+
+                const sel = snap.drivers.find((d) => d.code === f1.selectedCode) || snap.drivers[0];
+                footer = sel ? `${sel.name} • ${sel.team} • BAND ${sel.tyre} ${sel.tyreAge} RONDEN` : 'F1';
+            } else {
+                const drivers = f1.activeStandingsScreen === 'drivers';
+                fillRect(0, 0, 128, 9, '#1f0a0a');
+                drawText(drivers ? 'F1 COUREURS' : 'F1 TEAMS', 2, 2, '#f87171', 60);
+                right(f1.openF1LiveActive ? 'LIVE' : 'WK STAND', 2, f1.openF1LiveActive ? '#34d399' : '#fbbf24');
+
+                if (drivers) {
+                    f1.driversStandings.slice(0, 6).forEach((d, i) => {
+                        const y = 11 + i * 7;
+                        drawText(String(d.pos), 2, y, i === 0 ? '#fbbf24' : '#94a3b8', 10);
+                        fillRect(13, y, 2, 6, d.color);
+                        drawText(d.code, 18, y, '#ffffff', 20);
+                        right(String(d.points), y, '#34d399');
+                    });
+                } else {
+                    f1.constructorsStandings.slice(0, 4).forEach((c, i) => {
+                        const y = 14 + i * 10;
+                        drawText(String(c.pos), 2, y, i === 0 ? '#fbbf24' : '#94a3b8', 10);
+                        fillRect(13, y, 3, 6, c.color);
+                        drawText(c.short, 19, y, '#ffffff', 75);
+                        right(String(c.points), y, '#34d399');
+                    });
+                }
+
+                const nr = f1.nextRace;
+                if (f1.openF1LiveActive) footer = `NU LIVE: ${f1.openF1SessionName}`;
+                else if (nr) {
+                    const s = Math.max(0, Math.floor((nr.dateObj.getTime() - Date.now()) / 1000));
+                    footer = `VOLGENDE: ${nr.raceName} OVER ${Math.floor(s / 86400)}D ${Math.floor((s % 86400) / 3600)}U ${Math.floor((s % 3600) / 60)}M`;
+                } else footer = 'F1';
+                footerColor = '#38bdf8';
+            }
+
+            drawHLine(0, 9, 128, '#1e293b');
+            drawHLine(0, 54, 128, '#1e293b');
+            fillRect(0, 55, 128, 8, '#0b1120');
+            const msg = footer + '   ***   ';
+            const totalW = msg.length * 5, sx = -Math.floor(state.tickerOffset % totalW);
+            drawText(msg, sx, 56, footerColor, totalW + 128);
+            drawText(msg, sx + totalW, 56, footerColor, totalW + 128);
+        }
+
         // --- WEER + ZON/MAAN/UV/POLLEN (OPEN-METEO) ---
         function calcMoonPhaseNL(date = new Date()) {
             const lp = 2551443;
@@ -2302,4 +2372,92 @@
             pFilt.value = p2000.filter;
             pFilt.addEventListener('change', () => { p2000.filter = pFilt.value; p2000.page = 0; saveP2000(); });
 
-            let
+            const pFeed = document.getElementById('p2000FeedInput');
+            pFeed.value = p2000.feed;
+            pFeed.addEventListener('change', () => {
+                p2000.feed = pFeed.value.trim().replace(/[^a-z0-9\/-]/gi, '').toLowerCase() || 'city/apeldoorn';
+                pFeed.value = p2000.feed;
+                p2000.items = []; p2000.lastKey = ''; p2000.page = 0;
+                saveP2000(); fetchP2000();
+            });
+            const pJump = document.getElementById('p2000JumpCb');
+            pJump.checked = p2000.jump;
+            pJump.addEventListener('change', () => { p2000.jump = pJump.checked; saveP2000(); });
+
+            const leagueSel = document.getElementById('sportLeagueSelect');
+            LEAGUE_KEYS.forEach((k) => leagueSel.add(new Option(SPORT_LEAGUES[k], k)));
+            leagueSel.value = sport.league;
+            leagueSel.addEventListener('change', () => { switchToLeague(leagueSel.value); setActiveView('sport', true); });
+
+            const sCycle = document.getElementById('sportCycleCb');
+            sCycle.checked = sport.cycleLeagues;
+            sCycle.addEventListener('change', () => {
+                sport.cycleLeagues = sCycle.checked;
+                sport.pausedByUser = false;
+                updateSportCycleHint(); saveSettingsToStorage();
+            });
+            const sMax = document.getElementById('sportMaxPagesSelect');
+            sMax.value = String(sport.maxPagesPerLeague);
+            sMax.addEventListener('change', () => {
+                sport.maxPagesPerLeague = parseInt(sMax.value, 10) || 0;
+                sport.page = 0;
+                updateSportCycleHint(); saveSettingsToStorage();
+            });
+            const sLive = document.getElementById('sportLiveFirstCb');
+            sLive.checked = sport.liveFirst;
+            sLive.addEventListener('change', () => { sport.liveFirst = sLive.checked; sport.page = 0; saveSettingsToStorage(); });
+
+            const newsSel = document.getElementById('newsFeed');
+            Object.entries(NEWS_FEEDS).forEach(([k, v]) => newsSel.add(new Option(v, k)));
+            newsSel.value = news.feed;
+            newsSel.addEventListener('change', () => {
+                news.feed = newsSel.value;
+                news.items = []; news.idx = 0; news.ok = false;
+                try { localStorage.setItem('led_news', news.feed); } catch (e) {}
+                fetchNews();
+            });
+
+            let touchX = null;
+            canvas.addEventListener('touchstart', (e) => { touchX = e.changedTouches[0].clientX; }, { passive: true });
+            canvas.addEventListener('touchend', (e) => {
+                if (touchX === null) return;
+                const dx = e.changedTouches[0].clientX - touchX;
+                touchX = null;
+                if (Math.abs(dx) < 50) return;
+                const i = VIEW_ORDER.indexOf(state.activeView), n = VIEW_ORDER.length;
+                setActiveView(VIEW_ORDER[(i + (dx < 0 ? 1 : n - 1)) % n], true);
+            }, { passive: true });
+
+            initF1State();
+            updateSportCycleHint();
+            setAutoCycle(isTvParam ? true : state.autoCycle);
+            const startView = VIEW_ORDER.includes(urlMode) ? urlMode : (isTvParam ? state.cyclePlaylist[0] : state.activeView);
+            setActiveView(startView, false);
+            if (isTvParam) setKioskMode(true);
+
+            fetchWeatherData(); fetchRain(); fetchPowerPrices(); fetchP2000(); fetchNews(); fetchTable();
+            fetchSport(); prefetchAllLeagues();
+
+            const every = (sec, fn) => setInterval(fn, sec * 1000);
+            every(30, () => fetchSport());
+            every(60, fetchP2000);
+            every(300, () => { fetchRain(); fetchNews(); fetchF1JolpicaAndOpenF1(); });
+            every(600, () => { fetchWeatherData(); fetchTable(); });
+            every(1800, fetchPowerPrices);
+            every(1, () => {
+                updateBezelStatus();
+                const badge = document.getElementById('f1SessionBadge');
+                if (badge) badge.textContent = state.f1.openF1LiveActive ? `LIVE: ${state.f1.openF1SessionName}` : 'WK STAND & AFTELLER';
+            });
+            every(5, updateSrcTag);
+            every(20, softReload);
+            every(90, () => {
+                state.pixelShiftX = Math.floor(Math.random() * 3) - 1;
+                state.pixelShiftY = Math.floor(Math.random() * 3) - 1;
+            });
+
+            requestAnimationFrame(mainLoop);
+        };
+    </script>
+</body>
+</html>
