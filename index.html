@@ -122,7 +122,7 @@
             <span class="hidden lg:inline font-mono-tech text-slate-500 text-[11px]">128×64 P2.5</span>
         </div>
 
-        <div id="mainViewNav" class="flex flex-wrap items-center bg-slate-900 p-1 rounded-xl border border-slate-800 shadow-inner gap-1">
+        <div class="flex flex-wrap items-center bg-slate-900 p-1 rounded-xl border border-slate-800 shadow-inner gap-1">
             <button data-view="f1" class="main-view-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent">
                 <span>🏎️</span><span>F1</span>
             </button>
@@ -161,7 +161,6 @@
             <button data-cat="all" class="kiosk-cat-btn px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 text-xs font-semibold border border-slate-700 shadow-2xl backdrop-blur-md cursor-pointer">Alles</button>
             <button data-cat="sport" class="kiosk-cat-btn px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-emerald-300 text-xs font-semibold border border-slate-700 shadow-2xl backdrop-blur-md cursor-pointer">Sport</button>
             <button data-cat="info" class="kiosk-cat-btn px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-sky-300 text-xs font-semibold border border-slate-700 shadow-2xl backdrop-blur-md cursor-pointer">Nieuws/Weer</button>
-            <button data-cat="home" class="kiosk-cat-btn px-2.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-amber-300 text-xs font-semibold border border-slate-700 shadow-2xl backdrop-blur-md cursor-pointer">Thuis</button>
             <button id="kioskCycleToggleBtn" class="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-amber-300 text-xs font-semibold border border-slate-700 shadow-2xl backdrop-blur-md cursor-pointer">
                 Auto-Cycle: AAN
             </button>
@@ -243,7 +242,6 @@
                                 <button data-cat="all" class="cat-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer bg-amber-500/20 text-amber-300 border-amber-500/50">Alles</button>
                                 <button data-cat="sport" class="cat-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-500">⚽ Sport</button>
                                 <button data-cat="info" class="cat-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-500">📰 Nieuws / Weer</button>
-                                <button data-cat="home" class="cat-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-500">🏠 Thuis & Fonds</button>
                                 <button data-cat="custom" id="catCustomBadge" class="cat-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer bg-slate-800/60 text-slate-400 border-slate-800">Eigen</button>
                             </div>
 
@@ -251,7 +249,7 @@
                                 Kies een categorie of vink losse schermen aan voor <strong>AUTO-TV</strong> / <strong>?tv=1</strong>:
                             </p>
 
-                            <div id="playlistCheckboxesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                                 <label class="flex items-center gap-2 p-2 rounded-xl bg-slate-800/70 border border-slate-700/80 cursor-pointer hover:border-slate-600">
                                     <input type="checkbox" class="cycle-cb accent-amber-500 rounded" value="f1" checked>
                                     <span>🏎️ Formula 1</span>
@@ -277,7 +275,7 @@
 
                         <div class="space-y-3">
                             <div class="flex items-center justify-between">
-                                <label class="text-xs font-semibold uppercase tracking-wider text-slate-300">📍 Locatie (Weer, Regen & Stroom)</label>
+                                <label class="text-xs font-semibold uppercase tracking-wider text-slate-300">📍 Locatie (Weer & Regen)</label>
                                 <button id="btnUseGps" class="text-[11px] font-semibold text-amber-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer">
                                     <span>Gebruik Mijn GPS</span>
                                 </button>
@@ -335,83 +333,21 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-slate-300">🗑 Afval (Circulus)</label>
+                        <input id="afvalPc" type="text" placeholder="postcode, bv. 7311AB" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 w-36"><input id="afvalNr" type="text" placeholder="huisnr" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 w-20">
+                        <span class="text-[11px] text-slate-500">Haalt jouw ophaaldagen op via postcode + huisnummer</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80">
+                        <label class="text-xs font-semibold uppercase tracking-wider text-slate-300">⏳ Countdown</label>
+                        <textarea id="cdInput" rows="4" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 w-64"></textarea>
+                        <span class="text-[11px] text-slate-500">Per regel: NAAM;JJJJ-MM-DD (bv. ZOMERVAKANTIE;2027-07-10)</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80">
                         <label class="text-xs font-semibold uppercase tracking-wider text-slate-300">🚨 P2000-feed</label>
-                        <input id="p2000FeedInput" type="text" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 w-52" placeholder="city/apeldoorn of region/noord-oost-gelderland">
-                        <select id="p2000FilterSelect" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
-                            <option value="all">Alles (BRW/AMB/POL)</option>
-                            <option value="brw">Alleen Brandweer</option>
-                            <option value="amb">Alleen Ambulance</option>
-                            <option value="pol">Alleen Politie</option>
-                        </select>
+                        <input id="p2000FeedInput" type="text" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 w-56" placeholder="city/lichtenvoorde of region/haaglanden">
                         <label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer"><input id="p2000JumpCb" type="checkbox" class="accent-amber-500">Spring naar P2000 bij nieuwe melding</label>
                         <label class="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer"><input id="p2000PrivCb" type="checkbox" class="accent-amber-500" checked>Huisnummers verbergen</label>
                         <span class="text-[11px] text-slate-500">Bron: alarmeringen.nl (RSS), elke 60 s</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pb-6 border-b border-slate-800/80">
-                        <div class="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800/80 space-y-2.5">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">🗑️ Afvalkalender</span>
-                                <span class="text-[10px] font-mono-tech text-slate-500">ZONDER ICS</span>
-                            </div>
-                            <p class="text-[11px] text-slate-400 leading-relaxed">
-                                Vul je eerstvolgende ophaaldagen in. Omdat gemeenten vaak met eigen adressleutels/CORS werken, is handmatig bijwerken het meest betrouwbaar.
-                            </p>
-                            <div class="grid grid-cols-2 gap-1.5 text-xs">
-                                <input id="wasteDate1Input" type="date" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-slate-100 font-mono-tech">
-                                <select id="wasteType1Select" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-emerald-300">
-                                    <option value="GROEN (GFT)">GROEN (GFT)</option>
-                                    <option value="REST">REST</option>
-                                    <option value="PMD / PLASTIC">PMD / PLASTIC</option>
-                                    <option value="PAPIER / KARTON">PAPIER / KARTON</option>
-                                </select>
-                            </div>
-                            <div class="grid grid-cols-2 gap-1.5 text-xs">
-                                <input id="wasteDate2Input" type="date" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-slate-100 font-mono-tech">
-                                <select id="wasteType2Select" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-sky-300">
-                                    <option value="REST">REST</option>
-                                    <option value="GROEN (GFT)">GROEN (GFT)</option>
-                                    <option value="PMD / PLASTIC">PMD / PLASTIC</option>
-                                    <option value="PAPIER / KARTON">PAPIER / KARTON</option>
-                                </select>
-                            </div>
-                            <button id="saveWasteBtn" class="w-full py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold cursor-pointer">
-                                Opslaan & Toon Afval
-                            </button>
-                        </div>
-
-                        <div class="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800/80 space-y-2.5">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold uppercase tracking-wider text-amber-400">⏳ Custom Afteller</span>
-                                <span class="text-[10px] font-mono-tech text-slate-500">VAKANTIE / EVENT</span>
-                            </div>
-                            <input id="countdownTitleInput" type="text" maxlength="22" placeholder="Bijv. ZOMERVAKANTIE" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 uppercase">
-                            <input id="countdownDateInput" type="datetime-local" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 font-mono-tech">
-                            <button id="saveCountdownBtn" class="w-full py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-semibold cursor-pointer">
-                                Afteller Bijwerken
-                            </button>
-                        </div>
-
-                        <div class="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800/80 space-y-2.5">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold uppercase tracking-wider text-sky-400">🏦 ABN Profielfonds Def.</span>
-                                <span class="text-[10px] font-mono-tech text-slate-500">KOERS / NAV</span>
-                            </div>
-                            <p class="text-[11px] text-slate-400">ABN AMRO Profielfonds Defensief</p>
-                            <div class="grid grid-cols-2 gap-1.5 text-xs">
-                                <div>
-                                    <label class="text-[10px] text-slate-500 block">Koers (€)</label>
-                                    <input id="abnPriceInput" type="number" step="0.01" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-white font-mono-tech">
-                                </div>
-                                <div>
-                                    <label class="text-[10px] text-slate-500 block">Mutatie (%)</label>
-                                    <input id="abnChangeInput" type="number" step="0.01" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-emerald-300 font-mono-tech">
-                                </div>
-                            </div>
-                            <button id="saveAbnBtn" class="w-full py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 text-xs font-semibold cursor-pointer">
-                                Fonds Bijwerken
-                            </button>
-                        </div>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3 pb-6 border-b border-slate-800/80">
@@ -462,29 +398,15 @@
     <script>
         const MATRIX_W = 128;
         const MATRIX_H = 64;
-        const STORAGE_KEY = 'led_matrix_tv_box_v2';
-        const VIEW_ORDER = ['f1', 'weather', 'clock', 'sport', 'p2000', 'rain', 'table', 'news', 'power', 'waste', 'countdown', 'abn'];
+        const STORAGE_KEY = 'led_matrix_tv_box_v1';
+        const VIEW_ORDER = ['f1', 'weather', 'clock', 'sport', 'p2000', 'rain', 'table', 'news', 'afval', 'stroom', 'countdown', 'zon'];
 
         const CATEGORIES = {
-            all: { label: 'Alles', views: [...VIEW_ORDER] },
+            all: { label: 'Alles', views: ['f1', 'weather', 'clock', 'sport', 'p2000', 'rain', 'table', 'news', 'afval', 'stroom', 'countdown', 'zon'] },
             sport: { label: 'Sport', views: ['f1', 'sport', 'table', 'clock'] },
-            info: { label: 'Nieuws / Weer', views: ['news', 'weather', 'rain', 'power', 'p2000', 'clock'] },
-            home: { label: 'Thuis & Fonds', views: ['clock', 'waste', 'power', 'countdown', 'abn'] }
+            info: { label: 'Nieuws / Weer', views: ['news', 'weather', 'rain', 'p2000', 'clock', 'zon'] },
+            thuis: { label: 'Thuis', views: ['afval', 'stroom', 'countdown', 'zon', 'weather', 'clock'] }
         };
-
-        function tomorrowIsoDate() {
-            const d = new Date(Date.now() + 86400000);
-            return d.toISOString().slice(0, 10);
-        }
-        function inDaysIsoDate(days) {
-            const d = new Date(Date.now() + days * 86400000);
-            return d.toISOString().slice(0, 10);
-        }
-        function nextSummerLocalInput() {
-            const now = new Date();
-            const yr = now.getMonth() >= 7 ? now.getFullYear() + 1 : now.getFullYear();
-            return `${yr}-07-17T08:00`;
-        }
 
         const state = {
             activeView: 'clock',
@@ -501,7 +423,7 @@
 
             autoCycle: false,
             cycleIntervalSec: 20,
-            cyclePlaylist: [...VIEW_ORDER],
+            cyclePlaylist: ['f1', 'weather', 'clock', 'sport', 'p2000', 'rain', 'table', 'news', 'afval', 'stroom', 'countdown', 'zon'],
             lastCycleSwitch: performance.now(),
             pixelShiftX: 0,
             pixelShiftY: 0,
@@ -543,42 +465,7 @@
                 windDirDeg: 235,
                 weatherCode: 2,
                 precipProb: 20,
-                humidity: 74,
-                sunrise: '--:--',
-                sunset: '--:--',
-                uvMax: 1.5,
-                moonPhase: 'WASSEND',
-                pollenLevel: 'LAAG',
-                page: 0,
-                pageAt: 0
-            },
-
-            power: {
-                hours: [], // { hour: '14', price: 0.24, isNow: false, isCheapest: false }
-                cheapestHour: '--',
-                cheapestPrice: 0,
-                avgPrice: 0.24,
-                ok: false
-            },
-
-            waste: {
-                pickups: [
-                    { date: tomorrowIsoDate(), type: 'GROEN (GFT)' },
-                    { date: inDaysIsoDate(5), type: 'REST' }
-                ]
-            },
-
-            countdown: {
-                title: 'ZOMERVAKANTIE',
-                targetIso: nextSummerLocalInput()
-            },
-
-            abn: {
-                name: 'ABN PROF.FONDS DEF.',
-                fullName: 'ABN Amro Profielfonds Defensief',
-                price: 18.42,
-                changePct: 0.28,
-                updatedAt: 'HANDMATIG'
+                humidity: 74
             }
         };
 
@@ -668,6 +555,7 @@
             }
             return cx;
         }
+        function toRad(deg) { return (deg * Math.PI) / 180; }
         function bearingToCompassNL(deg) {
             const dirs = ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'];
             return dirs[Math.round(deg / 45) % 8];
@@ -858,135 +746,27 @@
             return f1.raceHistoryBuffer[0];
         }
 
-        function renderF1View(now) {
-            state.hitboxes = [];
-            const f1 = state.f1;
-            const right = (t, y, col) => drawText(t, 126 - t.length * 5, y, col, 128);
-            let footer, footerColor = '#f87171';
-
-            if (f1.subMode === 'race') {
-                const snap = getDelayedF1Snapshot(now);
-                const flagColors = { GREEN: '#16a34a', YELLOW: '#eab308', SC: '#eab308', VSC: '#eab308', RED: '#dc2626' };
-                const headText = snap.flag === 'YELLOW' || snap.flag === 'SC' ? '#000000' : '#ffffff';
-                fillRect(0, 0, 128, 9, flagColors[snap.flag] || '#16a34a');
-                drawText(`${snap.flag === 'GREEN' ? 'RACE' : snap.flag} DEMO`, 2, 2, headText, 60);
-                right(`LAP ${snap.lap}/${f1.totalLaps}`, 2, headText);
-
-                snap.drivers.slice(0, 6).forEach((d, i) => {
-                    const y = 11 + i * 7;
-                    if (d.code === f1.selectedCode) fillRect(0, y - 1, 128, 7, '#1e293b');
-                    drawText(String(i + 1), 2, y, '#94a3b8', 10);
-                    fillRect(10, y, 2, 6, d.color);
-                    drawText(d.code, 15, y, '#ffffff', 20);
-                    drawText(d.tyre, 42, y, d.tyre === 'S' ? '#ef4444' : d.tyre === 'M' ? '#facc15' : '#ffffff', 8);
-                    drawText(`${d.tyreAge}R`, 52, y, '#64748b', 20);
-                    right(d.inPit ? 'PIT' : i === 0 ? 'LEIDER' : `+${d.gapSeconds.toFixed(1)}`, y, d.inPit ? '#38bdf8' : '#fbbf24');
-                    state.hitboxes.push({ x: 0, y: y - 1, w: 128, h: 7, id: d.code });
-                });
-
-                const sel = snap.drivers.find((d) => d.code === f1.selectedCode) || snap.drivers[0];
-                footer = sel ? `${sel.name} • ${sel.team} • BAND ${sel.tyre} ${sel.tyreAge} RONDEN` : 'F1';
-            } else {
-                const drivers = f1.activeStandingsScreen === 'drivers';
-                fillRect(0, 0, 128, 9, '#1f0a0a');
-                drawText(drivers ? 'F1 COUREURS' : 'F1 TEAMS', 2, 2, '#f87171', 60);
-                right(f1.openF1LiveActive ? 'LIVE' : 'WK STAND', 2, f1.openF1LiveActive ? '#34d399' : '#fbbf24');
-
-                if (drivers) {
-                    f1.driversStandings.slice(0, 6).forEach((d, i) => {
-                        const y = 11 + i * 7;
-                        drawText(String(d.pos), 2, y, i === 0 ? '#fbbf24' : '#94a3b8', 10);
-                        fillRect(13, y, 2, 6, d.color);
-                        drawText(d.code, 18, y, '#ffffff', 20);
-                        right(String(d.points), y, '#34d399');
-                    });
-                } else {
-                    f1.constructorsStandings.slice(0, 4).forEach((c, i) => {
-                        const y = 14 + i * 10;
-                        drawText(String(c.pos), 2, y, i === 0 ? '#fbbf24' : '#94a3b8', 10);
-                        fillRect(13, y, 3, 6, c.color);
-                        drawText(c.short, 19, y, '#ffffff', 75);
-                        right(String(c.points), y, '#34d399');
-                    });
-                }
-
-                const nr = f1.nextRace;
-                if (f1.openF1LiveActive) footer = `NU LIVE: ${f1.openF1SessionName}`;
-                else if (nr) {
-                    const s = Math.max(0, Math.floor((nr.dateObj.getTime() - Date.now()) / 1000));
-                    footer = `VOLGENDE: ${nr.raceName} OVER ${Math.floor(s / 86400)}D ${Math.floor((s % 86400) / 3600)}U ${Math.floor((s % 3600) / 60)}M`;
-                } else footer = 'F1';
-                footerColor = '#38bdf8';
-            }
-
-            drawHLine(0, 9, 128, '#1e293b');
-            drawHLine(0, 54, 128, '#1e293b');
-            fillRect(0, 55, 128, 8, '#0b1120');
-            const msg = footer + '   ***   ';
-            const totalW = msg.length * 5, sx = -Math.floor(state.tickerOffset % totalW);
-            drawText(msg, sx, 56, footerColor, totalW + 128);
-            drawText(msg, sx + totalW, 56, footerColor, totalW + 128);
-        }
-
-        // --- WEER + ZON/MAAN/UV/POLLEN (OPEN-METEO) ---
-        function calcMoonPhaseNL(date = new Date()) {
-            const lp = 2551443;
-            const newMoon = new Date(Date.UTC(2000, 0, 6, 18, 14, 0));
-            const phase = (((date.getTime() - newMoon.getTime()) / 1000) % lp) / lp;
-            if (phase < 0.0625 || phase >= 0.9375) return 'NIEUWE MAAN';
-            if (phase < 0.1875) return 'WASSEND';
-            if (phase < 0.3125) return 'EERSTE KW.';
-            if (phase < 0.4375) return 'WASSEND';
-            if (phase < 0.5625) return 'VOLLE MAAN';
-            if (phase < 0.6875) return 'AFNEMEND';
-            if (phase < 0.8125) return 'LAATSTE KW.';
-            return 'AFNEMEND';
-        }
-
         async function fetchWeatherData() {
             const { lat, lon } = state.location;
-            state.weather.moonPhase = calcMoonPhaseNL(new Date());
-
-            const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max&timezone=auto`;
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`;
             try {
                 const res = await fetch(url);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (data.current) {
-                        state.weather.tempC = data.current.temperature_2m;
-                        state.weather.humidity = data.current.relative_humidity_2m;
-                        state.weather.weatherCode = data.current.weather_code;
-                        state.weather.windKmh = Math.round(data.current.wind_speed_10m);
-                        state.weather.windDirDeg = data.current.wind_direction_10m;
-                        state.weather.loaded = true;
-                    }
-                    if (data.daily) {
-                        state.weather.maxTempC = data.daily.temperature_2m_max?.[0] ?? state.weather.maxTempC;
-                        state.weather.minTempC = data.daily.temperature_2m_min?.[0] ?? state.weather.minTempC;
-                        state.weather.precipProb = data.daily.precipitation_probability_max?.[0] ?? 15;
-                        state.weather.sunrise = (data.daily.sunrise?.[0] || '').slice(11, 16) || '--:--';
-                        state.weather.sunset = (data.daily.sunset?.[0] || '').slice(11, 16) || '--:--';
-                        state.weather.uvMax = data.daily.uv_index_max?.[0] ?? 0;
-                    }
+                if (!res.ok) return;
+                const data = await res.json();
+                if (data.current) {
+                    state.weather.tempC = data.current.temperature_2m;
+                    state.weather.humidity = data.current.relative_humidity_2m;
+                    state.weather.weatherCode = data.current.weather_code;
+                    state.weather.windKmh = Math.round(data.current.wind_speed_10m);
+                    state.weather.windDirDeg = data.current.wind_direction_10m;
+                    state.weather.loaded = true;
+                }
+                if (data.daily) {
+                    state.weather.maxTempC = data.daily.temperature_2m_max?.[0] ?? state.weather.maxTempC;
+                    state.weather.minTempC = data.daily.temperature_2m_min?.[0] ?? state.weather.minTempC;
+                    state.weather.precipProb = data.daily.precipitation_probability_max?.[0] ?? 15;
                 }
             } catch (e) {}
-
-            try {
-                const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&hourly=alder_pollen,birch_pollen,grass_pollen&timezone=auto`;
-                const aqRes = await fetch(aqUrl);
-                if (aqRes.ok) {
-                    const aq = await aqRes.json();
-                    const h = aq.hourly || {};
-                    const maxP = Math.max(
-                        ...(h.alder_pollen || [0]).slice(0, 24),
-                        ...(h.birch_pollen || [0]).slice(0, 24),
-                        ...(h.grass_pollen || [0]).slice(0, 24)
-                    );
-                    state.weather.pollenLevel = maxP >= 50 ? 'HOOG' : (maxP >= 10 ? 'MATIG' : 'LAAG');
-                }
-            } catch (e) {
-                state.weather.pollenLevel = 'LAAG';
-            }
         }
 
         function windKmhToBft(kmh) {
@@ -1004,62 +784,142 @@
             return 'ONWEER';
         }
 
+        function renderF1View(now) {
+            const f1 = state.f1;
+            state.hitboxes = [];
+
+            if (f1.subMode === 'race') {
+                const snap = getDelayedF1Snapshot(now), flag = snap.flag, blink = Math.floor(now / 320) % 2 === 0;
+                if (flag === 'SC') {
+                    fillRect(0, 0, 128, 9, blink ? '#f97316' : '#1e293b');
+                    drawText('SAFETY CAR DEPLOYED', 14, 2, blink ? '#000000' : '#fb923c', 110);
+                    if (blink) drawRectOutline(0, 0, 128, 63, '#f97316');
+                } else if (flag === 'VSC') {
+                    fillRect(0, 0, 128, 9, blink ? '#eab308' : '#1e293b');
+                    drawText('VIRTUAL SAFETY CAR', 16, 2, blink ? '#000000' : '#facc15', 105);
+                } else if (flag === 'YELLOW') {
+                    fillRect(0, 0, 128, 9, '#eab308');
+                    drawText('YELLOW FLAG • SECTOR 2', 11, 2, '#000000', 112);
+                } else if (flag === 'RED') {
+                    fillRect(0, 0, 128, 9, blink ? '#dc2626' : '#450a0a');
+                    drawText('RED FLAG • RACE STOPPED', 8, 2, '#ffffff', 115);
+                    drawRectOutline(0, 0, 128, 63, '#dc2626');
+                } else {
+                    fillRect(0, 0, 128, 9, '#09111e');
+                    fillRect(2, 2, 3, 5, '#10b981');
+                    drawText(`LAP ${snap.lap}/${f1.totalLaps}`, 8, 2, '#ffffff', 52);
+                    if (f1.delaySeconds > 0) drawText(`-${f1.delaySeconds}S`, 68, 2, '#f59e0b', 25);
+                    drawText('GREEN', 98, 2, '#34d399', 28);
+                }
+                drawHLine(0, 9, 128, '#1e293b');
+                snap.drivers.slice(0, 5).forEach((drv, i) => {
+                    const pos = i + 1, y = 11 + i * 9, isSel = drv.code === f1.selectedCode;
+                    if (isSel) fillRect(0, y - 1, 128, 8, '#1e293b');
+                    drawText(` ${pos}`, 1, y, pos === 1 ? '#fbbf24' : '#94a3b8', 11);
+                    fillRect(13, y, 2, 6, drv.color);
+                    drawText(drv.code, 18, y, isSel ? '#fbbf24' : '#ffffff', 18);
+                    const tyreCol = drv.tyre === 'S' ? '#ef4444' : (drv.tyre === 'M' ? '#facc15' : '#ffffff');
+                    drawText(drv.tyre, 42, y, tyreCol, 6);
+                    drawText(`${drv.tyreAge}L`, 51, y, '#64748b', 16);
+                    const gapText = drv.inPit ? 'IN PIT' : (pos === 1 ? 'LEADER' : `+${drv.gapSeconds.toFixed(1)}S`);
+                    const gapCol = drv.inPit ? '#f59e0b' : (pos === 1 ? '#fbbf24' : '#cbd5e1');
+                    drawText(gapText, 126 - gapText.length * 5, y, gapCol, 46);
+                    state.hitboxes.push({ x: 0, y: y - 1, w: 128, h: 8, id: drv.code });
+                });
+                fillRect(0, 55, 128, 8, '#0b0f19');
+                const sel = snap.drivers.find((d) => d.code === f1.selectedCode) || snap.drivers[0];
+                const msg = sel ? `FOCUS: ${sel.name} (${sel.team}) • BAND ${sel.tyre} (${sel.tyreAge}L)   ***   ` : 'F1 RACE BOX   ***   ';
+                const totalW = msg.length * 5, sx = -Math.floor(state.tickerOffset % totalW);
+                drawText(msg, sx, 56, '#e2e8f0', totalW + 128);
+                drawText(msg, sx + totalW, 56, '#e2e8f0', totalW + 128);
+                return;
+            }
+
+            fillRect(0, 0, 128, 9, '#1f070a');
+            fillRect(2, 2, 2, 5, '#ef4444');
+            drawText('F1', 6, 2, '#ef4444', 12);
+            const isDrivers = f1.activeStandingsScreen === 'drivers';
+            drawText(isDrivers ? 'COUREURS WK' : 'CONSTRUCTEURS', 22, 2, '#ffffff', 75);
+            drawText(isDrivers ? '1/2' : '2/2', 111, 2, '#94a3b8', 16);
+            drawHLine(0, 9, 128, '#334155');
+
+            if (isDrivers) {
+                f1.driversStandings.slice(0, 4).forEach((d, idx) => {
+                    const y = 11 + idx * 8;
+                    drawText(`${d.pos}.`, 2, y, idx === 0 ? '#fbbf24' : '#94a3b8', 12);
+                    fillRect(14, y, 2, 6, d.color);
+                    drawText(d.code, 19, y, '#ffffff', 18);
+                    drawText(d.team.slice(0, 10), 40, y, '#94a3b8', 52);
+                    const ptsStr = `${Math.round(d.points)}P`;
+                    drawText(ptsStr, 126 - ptsStr.length * 5, y, idx === 0 ? '#fbbf24' : '#38bdf8', 30);
+                });
+            } else {
+                f1.constructorsStandings.slice(0, 4).forEach((c, idx) => {
+                    const y = 11 + idx * 8;
+                    drawText(`${c.pos}.`, 2, y, idx === 0 ? '#fbbf24' : '#94a3b8', 12);
+                    fillRect(14, y, 3, 6, c.color);
+                    drawText(c.short, 20, y, '#ffffff', 65);
+                    const ptsStr = `${Math.round(c.points)} PTS`;
+                    drawText(ptsStr, 126 - ptsStr.length * 5, y, idx === 0 ? '#fbbf24' : '#34d399', 42);
+                });
+            }
+
+            fillRect(0, 43, 128, 20, '#090d16');
+            drawHLine(0, 43, 128, '#ef4444');
+            const race = f1.nextRace || getDefaultNextRaceDate();
+            const totalSec = Math.max(0, Math.floor((race.dateObj.getTime() - Date.now()) / 1000));
+            const days = Math.floor(totalSec / 86400), hours = Math.floor((totalSec % 86400) / 3600), mins = Math.floor((totalSec % 3600) / 60), secs = totalSec % 60;
+            drawText('VOLGENDE:', 2, 45, '#94a3b8', 46);
+            drawText(race.raceName, 49, 45, '#fbbf24', 78);
+            const cdStr = `${String(days).padStart(3, '0')}D ${String(hours).padStart(2, '0')}U ${String(mins).padStart(2, '0')}M ${String(secs).padStart(2, '0')}S`;
+            drawText(cdStr, 14, 54, '#ffffff', 110);
+        }
+
         function renderWeatherView(now) {
             const w = state.weather;
-            if (now - w.pageAt > 7500) {
-                w.pageAt = now;
-                w.page = (w.page + 1) % 2;
-            }
-
             fillRect(0, 0, 128, 9, '#081b29');
             drawText('WEER', 2, 2, '#38bdf8', 25);
-            drawText(state.location.locationName.slice(0, 17), 30, 2, '#fbbf24', 86);
-            drawText(`${w.page + 1}/2`, 114, 2, '#94a3b8', 14);
+            drawText(state.location.locationName.slice(0, 18), 32, 2, '#fbbf24', 94);
             drawHLine(0, 9, 128, '#1e293b');
 
-            if (w.page === 0) {
-                const code = w.weatherCode, pulse = Math.floor(now / 500) % 2 === 0;
-                if (code <= 2) {
-                    const cx = 22, cy = 28;
-                    fillRect(cx - 5, cy - 5, 11, 11, '#facc15');
-                    fillRect(cx - 6, cy - 3, 13, 7, '#facc15');
-                    fillRect(cx - 3, cy - 6, 7, 13, '#facc15');
-                    const rDist = pulse ? 9 : 11;
-                    setPixel(cx, cy - rDist, '#f59e0b'); setPixel(cx, cy + rDist, '#f59e0b');
-                    setPixel(cx - rDist, cy, '#f59e0b'); setPixel(cx + rDist, cy, '#f59e0b');
-                }
-                if (code >= 1) {
-                    const shift = code <= 2 ? 4 : 0, wy = code <= 2 ? 32 : 25;
-                    fillRect(10 + shift, wy, 22, 8, '#cbd5e1');
-                    fillRect(13 + shift, wy - 4, 14, 5, '#e2e8f0');
-                    fillRect(16 + shift, wy - 6, 8, 3, '#f8fafc');
-                }
-                if (code >= 51) {
-                    const dropOff = Math.floor(now / 160) % 6;
-                    const dropCol = ((code >= 71 && code <= 77) || code === 85 || code === 86) ? '#ffffff' : '#38bdf8';
-                    for (let rx = 12; rx <= 30; rx += 6) {
-                        const ry = 35 + ((rx + dropOff) % 7);
-                        setPixel(rx, ry, dropCol); setPixel(rx, ry + 1, dropCol);
-                    }
-                }
-
-                const endX = drawBigDigits(`${Math.round(w.tempC)}`, 50, 14, '#ffffff');
-                drawText('°C', endX + 1, 14, '#fbbf24', 15);
-                drawText(weatherCodeLabelNL(code), 50, 29, '#38bdf8', 76);
-                drawText(`MIN ${Math.round(w.minTempC)}° MAX ${Math.round(w.maxTempC)}°`, 50, 38, '#94a3b8', 76);
-
-                const bft = windKmhToBft(w.windKmh), windCompass = bearingToCompassNL(w.windDirDeg);
-                drawText(`WIND ${windCompass} ${bft}BFT (${w.windKmh}KM/U)`, 4, 48, '#34d399', 120);
-            } else {
-                drawText(`ZON OP ${w.sunrise}  ONDER ${w.sunset}`, 4, 13, '#fbbf24', 122);
-                drawText(`MAAN: ${w.moonPhase}`, 4, 23, '#e2e8f0', 122);
-                drawText(`UV-INDEX MAX: ${Number(w.uvMax).toFixed(1)}`, 4, 33, '#f97316', 122);
-                drawText(`POLLEN: ${w.pollenLevel}  •  RV ${w.humidity}%`, 4, 43, '#34d399', 122);
+            const code = w.weatherCode, pulse = Math.floor(now / 500) % 2 === 0;
+            if (code <= 2) {
+                const cx = 22, cy = 28;
+                fillRect(cx - 5, cy - 5, 11, 11, '#facc15');
+                fillRect(cx - 6, cy - 3, 13, 7, '#facc15');
+                fillRect(cx - 3, cy - 6, 7, 13, '#facc15');
+                const rDist = pulse ? 9 : 11;
+                setPixel(cx, cy - rDist, '#f59e0b'); setPixel(cx, cy + rDist, '#f59e0b');
+                setPixel(cx - rDist, cy, '#f59e0b'); setPixel(cx + rDist, cy, '#f59e0b');
+                setPixel(cx - 7, cy - 7, '#f59e0b'); setPixel(cx + 7, cy - 7, '#f59e0b');
+                setPixel(cx - 7, cy + 7, '#f59e0b'); setPixel(cx + 7, cy + 7, '#f59e0b');
             }
+            if (code >= 1) {
+                const shift = code <= 2 ? 4 : 0, wy = code <= 2 ? 32 : 25;
+                fillRect(10 + shift, wy, 22, 8, '#cbd5e1');
+                fillRect(13 + shift, wy - 4, 14, 5, '#e2e8f0');
+                fillRect(16 + shift, wy - 6, 8, 3, '#f8fafc');
+            }
+            if (code >= 51) {
+                const dropOff = Math.floor(now / 160) % 6;
+                const dropCol = ((code >= 71 && code <= 77) || code === 85 || code === 86) ? '#ffffff' : '#38bdf8';
+                for (let rx = 12; rx <= 30; rx += 6) {
+                    const ry = 35 + ((rx + dropOff) % 7);
+                    setPixel(rx, ry, dropCol); setPixel(rx, ry + 1, dropCol);
+                }
+            }
+
+            const endX = drawBigDigits(`${Math.round(w.tempC)}`, 50, 14, '#ffffff');
+            drawText('°C', endX + 1, 14, '#fbbf24', 15);
+            drawText(weatherCodeLabelNL(code), 50, 29, '#38bdf8', 76);
+            drawText(`MIN ${Math.round(w.minTempC)}° MAX ${Math.round(w.maxTempC)}°`, 50, 38, '#94a3b8', 76);
+
+            const bft = windKmhToBft(w.windKmh), windCompass = bearingToCompassNL(w.windDirDeg);
+            drawText(`WIND ${windCompass} ${bft}BFT (${w.windKmh}KM/U)`, 4, 48, '#34d399', 120);
 
             fillRect(0, 55, 128, 8, '#0b1120');
             drawHLine(0, 54, 128, '#1e293b');
-            const msg = `ZON ${w.sunrise}-${w.sunset} • MAAN ${w.moonPhase} • UV ${Number(w.uvMax).toFixed(1)} • POLLEN ${w.pollenLevel} • NEERSLAG ${w.precipProb}%   ***   `;
+            const msg = `ACTUEEL: ${w.tempC.toFixed(1)}°C • NEERSLAG: ${w.precipProb}% • LUCHTVOCHTIGHEID: ${w.humidity}% • WIND: ${windCompass} ${w.windKmh} KM/U   ***   `;
             const totalW = msg.length * 5, sx = -Math.floor(state.tickerOffset % totalW);
             drawText(msg, sx, 56, '#7dd3fc', totalW + 128);
             drawText(msg, sx + totalW, 56, '#7dd3fc', totalW + 128);
@@ -1088,222 +948,11 @@
 
             fillRect(0, 55, 128, 8, '#0b1120');
             drawHLine(0, 54, 128, '#1e293b');
-            const nextWaste = state.waste.pickups[0]?.type || 'GROEN';
-            const msg = `${state.location.locationName} • ${Math.round(state.weather.tempC)}°C • AFVAL: ${nextWaste} • AFTEL: ${state.countdown.title}   ***   `;
+            const raceName = state.f1.nextRace?.raceName || 'FORMULA 1';
+            const msg = `${state.location.locationName} • WEER: ${Math.round(state.weather.tempC)}°C (${weatherCodeLabelNL(state.weather.weatherCode)}) • VOLGENDE GP: ${raceName}   ***   `;
             const totalW = msg.length * 5, sx = -Math.floor(state.tickerOffset % totalW);
             drawText(msg, sx, 56, '#94a3b8', totalW + 128);
             drawText(msg, sx + totalW, 56, '#94a3b8', totalW + 128);
-        }
-
-        // --- STROOMPRIJS PER UUR (STAAFGRAFIEK + GOEDKOOPSTE UUR) ---
-        function buildFallbackPowerHours() {
-            const nowHour = new Date().getHours();
-            const curve = [0.21,0.19,0.18,0.17,0.18,0.22,0.28,0.34,0.33,0.27,0.23,0.20,0.18,0.17,0.19,0.24,0.31,0.38,0.36,0.29,0.25,0.22,0.20,0.18];
-            const items = [];
-            for (let i = 0; i < 16; i++) {
-                const h = (nowHour + i) % 24;
-                items.push({ hour: String(h).padStart(2, '0'), price: curve[h], isNow: i === 0, isCheapest: false });
-            }
-            let minIdx = 0;
-            items.forEach((it, idx) => { if (it.price < items[minIdx].price) minIdx = idx; });
-            items[minIdx].isCheapest = true;
-            state.power.hours = items;
-            state.power.cheapestHour = items[minIdx].hour + ':00';
-            state.power.cheapestPrice = items[minIdx].price;
-            state.power.avgPrice = items.reduce((a, b) => a + b.price, 0) / items.length;
-            state.power.ok = true;
-        }
-
-        async function fetchPowerPrices() {
-            try {
-                const today = new Date().toISOString().slice(0, 10);
-                const tomorrow = tomorrowIsoDate();
-                const res = await fetch(`https://api.energyzero.nl/v1/energyprices?fromDate=${today}T00:00:00.000Z&tillDate=${tomorrow}T23:59:59.000Z&interval=4&inclBtw=true&usageType=1`);
-                if (!res.ok) throw new Error('no energyzero');
-                const j = await res.json();
-                const nowMs = Date.now();
-                const upcoming = (j.prices || [])
-                    .filter((p) => new Date(p.tillDate).getTime() >= nowMs - 1800000)
-                    .slice(0, 16)
-                    .map((p, idx) => {
-                        const dt = new Date(p.readingDate);
-                        return {
-                            hour: String(dt.getHours()).padStart(2, '0'),
-                            price: Number(p.price),
-                            isNow: idx === 0,
-                            isCheapest: false
-                        };
-                    });
-                if (upcoming.length < 4) throw new Error('too few');
-                let minIdx = 0;
-                upcoming.forEach((it, idx) => { if (it.price < upcoming[minIdx].price) minIdx = idx; });
-                upcoming[minIdx].isCheapest = true;
-                state.power.hours = upcoming;
-                state.power.cheapestHour = upcoming[minIdx].hour + ':00';
-                state.power.cheapestPrice = upcoming[minIdx].price;
-                state.power.avgPrice = upcoming.reduce((a, b) => a + b.price, 0) / upcoming.length;
-                state.power.ok = true;
-            } catch (e) {
-                buildFallbackPowerHours();
-            }
-        }
-
-        function renderPowerView() {
-            state.hitboxes = [];
-            if (!state.power.hours.length) buildFallbackPowerHours();
-            const p = state.power;
-
-            fillRect(0, 0, 128, 9, '#091a16');
-            drawText('STROOM', 2, 2, '#34d399', 32);
-            drawText(`GOEDKOOPST: ${p.cheapestHour}`, 38, 2, '#fbbf24', 88);
-            drawHLine(0, 9, 128, '#1e293b');
-
-            const items = p.hours;
-            const maxVal = Math.max(0.1, ...items.map((x) => x.price));
-            const minVal = Math.min(...items.map((x) => x.price));
-            const span = Math.max(0.05, maxVal - minVal * 0.7);
-            const slot = Math.floor(120 / items.length);
-            const bw = Math.max(3, slot - 2);
-
-            items.forEach((it, i) => {
-                const norm = Math.max(0.15, (it.price - minVal * 0.7) / span);
-                const h = Math.min(28, Math.max(3, Math.round(norm * 26)));
-                const x = 4 + i * slot;
-                const y = 43 - h;
-                const col = it.isCheapest ? '#22c55e' : (it.isNow ? '#38bdf8' : '#64748b');
-                fillRect(x, y, bw, h, col);
-                if (it.isCheapest) {
-                    setPixel(x + Math.floor(bw / 2), y - 2, '#fbbf24');
-                }
-            });
-
-            drawHLine(2, 44, 124, '#334155');
-            drawText(`${items[0].hour}U`, 2, 46, '#38bdf8', 20);
-            const lastH = items[items.length - 1];
-            drawText(`${lastH.hour}U`, 112, 46, '#94a3b8', 16);
-
-            fillRect(0, 54, 128, 9, '#0b1120');
-            drawHLine(0, 54, 128, '#1e293b');
-            drawText(`LAAG €${p.cheapestPrice.toFixed(2)} • GEM €${p.avgPrice.toFixed(2)}/KWH`, 2, 56, '#34d399', 125);
-        }
-
-        // --- AFVALKALENDER (ZONDER ICS) ---
-        function formatWasteDayLabel(isoDateStr) {
-            const target = new Date(`${isoDateStr}T00:00:00`);
-            if (isNaN(target)) return isoDateStr.slice(5);
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const diffDays = Math.round((target - today) / 86400000);
-            if (diffDays === 0) return 'VANDAAG';
-            if (diffDays === 1) return 'MORGEN';
-            const dagen = ['ZO', 'MA', 'DI', 'WO', 'DO', 'VR', 'ZA'];
-            return `${dagen[target.getDay()]} ${String(target.getDate()).padStart(2, '0')}-${String(target.getMonth() + 1).padStart(2, '0')}`;
-        }
-
-        function wasteColor(typeStr) {
-            const u = (typeStr || '').toUpperCase();
-            if (u.includes('GROEN') || u.includes('GFT')) return '#22c55e';
-            if (u.includes('REST')) return '#94a3b8';
-            if (u.includes('PMD') || u.includes('PLASTIC')) return '#f97316';
-            if (u.includes('PAPIER')) return '#38bdf8';
-            return '#fbbf24';
-        }
-
-        function renderWasteView() {
-            state.hitboxes = [];
-            fillRect(0, 0, 128, 9, '#0c1a12');
-            drawText('AFVALKALENDER', 2, 2, '#34d399', 70);
-            drawText(state.location.locationName.slice(0, 10), 76, 2, '#94a3b8', 50);
-            drawHLine(0, 9, 128, '#1e293b');
-
-            const p1 = state.waste.pickups[0];
-            if (p1) {
-                const lbl1 = formatWasteDayLabel(p1.date);
-                const col1 = wasteColor(p1.type);
-                fillRect(2, 12, 124, 18, '#0f172a');
-                fillRect(2, 12, 3, 18, col1);
-                drawText(`${lbl1}:`, 8, 14, '#fbbf24', 44);
-                drawText(p1.type, 54, 14, col1, 70);
-                drawText(`DATUM: ${p1.date}`, 8, 22, '#94a3b8', 110);
-            }
-
-            const p2 = state.waste.pickups[1];
-            if (p2) {
-                const lbl2 = formatWasteDayLabel(p2.date);
-                const col2 = wasteColor(p2.type);
-                fillRect(2, 33, 124, 18, '#0f172a');
-                fillRect(2, 33, 3, 18, col2);
-                drawText(`${lbl2}:`, 8, 35, '#94a3b8', 44);
-                drawText(p2.type, 54, 35, col2, 70);
-                drawText(`DAARNA: ${p2.date}`, 8, 43, '#64748b', 110);
-            }
-
-            fillRect(0, 55, 128, 8, '#0b1120');
-            drawHLine(0, 54, 128, '#1e293b');
-            const msg = `AFVALSCHEMA • ${p1 ? formatWasteDayLabel(p1.date) + ' ' + p1.type : ''} • INSTELBAAR IN PANEEL   ***   `;
-            const totalW = msg.length * 5, sx = -Math.floor(state.tickerOffset % totalW);
-            drawText(msg, sx, 56, '#34d399', totalW + 128);
-            drawText(msg, sx + totalW, 56, '#34d399', totalW + 128);
-        }
-
-        // --- CUSTOM VAKANTIE / COUNTDOWN ---
-        function renderCountdownView() {
-            state.hitboxes = [];
-            fillRect(0, 0, 128, 9, '#1c1306');
-            drawText('AFTELKLOK', 2, 2, '#fbbf24', 48);
-            drawText((state.countdown.title || 'VAKANTIE').slice(0, 15), 52, 2, '#ffffff', 74);
-            drawHLine(0, 9, 128, '#334155');
-
-            const target = new Date(state.countdown.targetIso).getTime();
-            const diffSec = isNaN(target) ? 0 : Math.max(0, Math.floor((target - Date.now()) / 1000));
-            const days = Math.floor(diffSec / 86400);
-            const hours = Math.floor((diffSec % 86400) / 3600);
-            const mins = Math.floor((diffSec % 3600) / 60);
-            const secs = diffSec % 60;
-
-            const dStr = `${days}D`;
-            const endD = drawBigDigits(dStr, 6, 15, '#fbbf24');
-            drawText(`${String(hours).padStart(2, '0')}U`, endD + 4, 15, '#ffffff', 30);
-            drawText(`${String(mins).padStart(2, '0')}M ${String(secs).padStart(2, '0')}S`, endD + 4, 24, '#38bdf8', 55);
-
-            drawText(`DOEL: ${(state.countdown.targetIso || '').replace('T', ' ')}`, 6, 42, '#94a3b8', 118);
-
-            fillRect(0, 55, 128, 8, '#0b1120');
-            drawHLine(0, 54, 128, '#1e293b');
-            const msg = `${state.countdown.title}: NOG ${days} DAGEN, ${hours} UREN EN ${mins} MINUTEN   ***   `;
-            const totalW = msg.length * 5, sx = -Math.floor(state.tickerOffset % totalW);
-            drawText(msg, sx, 56, '#fbbf24', totalW + 128);
-            drawText(msg, sx + totalW, 56, '#fbbf24', totalW + 128);
-        }
-
-        // --- ABN AMRO PROFIELFONDS DEFENSIEF ---
-        function renderAbnView() {
-            state.hitboxes = [];
-            const a = state.abn;
-            const pos = Number(a.changePct) >= 0;
-
-            fillRect(0, 0, 128, 9, '#081a18');
-            drawText('ABN FONDS', 2, 2, '#34d399', 48);
-            drawText('DEFENSIEF', 78, 2, '#fbbf24', 48);
-            drawHLine(0, 9, 128, '#1e293b');
-
-            drawText(a.fullName.slice(0, 25), 3, 12, '#cbd5e1', 124);
-
-            const priceStr = `€${Number(a.price).toFixed(2)}`;
-            drawText(priceStr, 4, 23, '#ffffff', 66);
-
-            const chgStr = `${pos ? '+' : ''}${Number(a.changePct).toFixed(2)}%`;
-            drawText(chgStr, 74, 24, pos ? '#22c55e' : '#ef4444', 50);
-
-            drawHLine(4, 34, 120, '#1e293b');
-            drawText(`STATUS: ${a.updatedAt}`, 4, 39, '#94a3b8', 120);
-
-            fillRect(0, 55, 128, 8, '#0b1120');
-            drawHLine(0, 54, 128, '#1e293b');
-            const msg = `${a.fullName} • KOERS ${priceStr} (${chgStr}) • BIJ TE WERKEN IN INSTELLINGEN   ***   `;
-            const totalW = msg.length * 5, sx = -Math.floor(state.tickerOffset % totalW);
-            drawText(msg, sx, 56, pos ? '#34d399' : '#f87171', totalW + 128);
-            drawText(msg, sx + totalW, 56, pos ? '#34d399' : '#f87171', totalW + 128);
         }
 
         // --- SPORT LIVE + COMPETITIE-CYCLE (PAGINAGESTUURD) ---
@@ -1327,7 +976,7 @@
             pageAt: 0,
             cycleLeagues: false,
             pausedByUser: false,
-            maxPagesPerLeague: 4,
+            maxPagesPerLeague: 4, // 0 = alles, anders max aantal pagina's per competitie
             liveFirst: false,
             cache: new Map()
         };
@@ -1479,31 +1128,13 @@
             drawText(msg, sx + totalW, 56, '#34d399', totalW + 128);
         }
 
-        // --- P2000 (VERBETERD MET DISCIPLINE & FILTER) ---
-        const p2000 = { feed: 'city/apeldoorn', filter: 'all', items: [], ok: false, page: 0, pageAt: 0, lastKey: '', flashUntil: 0, jump: false, priv: true };
-        try {
-            const sv = JSON.parse(localStorage.getItem('led_p2000') || '{}');
-            if (typeof sv.feed === 'string' && sv.feed) p2000.feed = sv.feed;
-            if (['all', 'brw', 'amb', 'pol'].includes(sv.filter)) p2000.filter = sv.filter;
-            p2000.jump = !!sv.jump;
-            if (sv.priv === false) p2000.priv = false;
-        } catch (e) {}
-
-        function saveP2000() {
-            try { localStorage.setItem('led_p2000', JSON.stringify({ feed: p2000.feed, filter: p2000.filter, jump: p2000.jump, priv: p2000.priv })); } catch (e) {}
-        }
-
-        function detectP2000Discipline(title) {
-            const u = (title || '').toUpperCase();
-            if (/AMBU|TRAUMA|LIFELINER|\b(A[12]|B[12])\b/.test(u)) return 'amb';
-            if (/POLITIE|\bP\s?[12]\b/.test(u)) return 'pol';
-            return 'brw';
-        }
-
+        // --- P2000 ---
+        const p2000 = { feed: 'city/lichtenvoorde', items: [], ok: false, page: 0, pageAt: 0, lastKey: '', flashUntil: 0, jump: false, priv: true };
+        try { const sv = JSON.parse(localStorage.getItem('led_p2000') || '{}'); if (typeof sv.feed === 'string' && sv.feed) p2000.feed = sv.feed; p2000.jump = !!sv.jump; if (sv.priv === false) p2000.priv = false; } catch (e) {}
+        function saveP2000() { try { localStorage.setItem('led_p2000', JSON.stringify({ feed: p2000.feed, jump: p2000.jump, priv: p2000.priv })); } catch (e) {} }
         function parseRss(txt) {
             return [...new DOMParser().parseFromString(txt, 'text/xml').querySelectorAll('item')].map((i) => ({ t: i.querySelector('title')?.textContent || '', d: i.querySelector('pubDate')?.textContent || '' }));
         }
-
         async function fetchP2000() {
             const raw = `https://alarmeringen.nl/feeds/${p2000.feed}.rss`;
             const wegen = [
@@ -1514,69 +1145,165 @@
             ];
             for (const run of wegen) {
                 try {
-                    const lijst = (await run()).filter((m) => m.t).slice(0, 16).map((m) => {
+                    const lijst = (await run()).filter((m) => m.t).slice(0, 12).map((m) => {
                         const dt = new Date(/Z|[+-]\d\d:?\d\d$|GMT/.test(m.d) ? m.d : m.d.replace(' ', 'T') + 'Z');
-                        const cleanTitle = (p2000.priv ? stripAddr(m.t) : m.t).replace(/\s+/g, ' ').trim();
-                        return {
-                            ...m,
-                            disc: detectP2000Discipline(m.t),
-                            t: cleanTitle,
-                            time: isNaN(dt) ? '--:--' : dt.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
-                        };
+                        return { ...m, ts: dt.getTime(), t: p2000.priv ? stripAddr(m.t) : m.t, time: isNaN(dt) ? '--:--' : dt.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) };
                     });
                     if (!lijst.length) throw new Error('leeg');
                     const key = lijst[0].t + lijst[0].d;
-                    if (p2000.lastKey && key !== p2000.lastKey) {
-                        p2000.flashUntil = Date.now() + 10000;
-                        queueAlert('P2000', '#dc2626', lijst[0].t);
-                        if (p2000.jump) setActiveView('p2000', true);
-                    }
-                    p2000.lastKey = key;
-                    p2000.items = lijst;
-                    p2000.ok = true;
-                    return;
+                    if (p2000.lastKey && key !== p2000.lastKey) { p2000.flashUntil = Date.now() + 10000; queueAlert('P2000', '#dc2626', lijst[0].t); if (p2000.jump) setActiveView('p2000', true); }
+                    p2000.lastKey = key; p2000.items = lijst; p2000.ok = true; return;
                 } catch (e) {}
             }
             p2000.ok = false;
         }
-
         function wrapTxt(str, n) {
             const L = ['']; str.toUpperCase().split(/\s+/).forEach((w) => { const j = (L[L.length - 1] + ' ' + w).trim(); if (j.length <= n) L[L.length - 1] = j; else L.push(w.slice(0, n)); });
             return L;
         }
-
+        function p2000Parse(t) {
+            const R = /\b(A\s?[12]|B\s?[12]|P\s?[12]|PRIO\s?[1-3])\b/, u = t.toUpperCase();
+            const pr = (u.match(R) || [''])[0].replace(/\s/g, '').replace('PRIO', 'P'), grip = (u.match(/GRIP\s?\d/) || [''])[0];
+            const disc = /AMBU|TRAUMA|LIFELINER/.test(u) ? ['AMBU', '#fbbf24'] : /POLITIE|\bPOL\b/.test(u) ? ['POLITIE', '#60a5fa'] : /BRAND|BDH|\bOMS\b|\bTS\b|REDDING|\bHV\b/.test(u) ? ['BRAND', '#f87171'] : /^[AB]/.test(pr) ? ['AMBU', '#fbbf24'] : /^P/.test(pr) ? ['POLITIE', '#60a5fa'] : ['BRAND', '#f87171'];
+            const body = u.replace(R, ' ').replace(/GRIP\s?\d/, ' ').replace(/\bRIT:?\s*\d+/g, ' ').replace(/\b\d{5,}\b/g, ' ').replace(/\s+/g, ' ').trim();
+            return { pr, grip, disc, body };
+        }
         function renderP2000View(now) {
             state.hitboxes = [];
-            const fl = now < p2000.flashUntil && Math.floor(now / 400) % 2 === 0;
+            const fl = now < p2000.flashUntil && Math.floor(now / 400) % 2 === 0, it = p2000.items;
             fillRect(0, 0, 128, 9, fl ? '#7f1d1d' : '#1a0b0b');
             drawText('P2000', 2, 2, '#f87171', 28);
-            const fLabel = p2000.filter === 'all' ? '' : ` [${p2000.filter.toUpperCase()}]`;
-            drawText(fl ? 'NIEUWE MELDING' : (p2000.feed.replace(/^(city|region)\//, '').replace(/-/g, ' ') + fLabel), 32, 2, fl ? '#ffffff' : '#fbbf24', 76);
+            drawText(fl ? 'NIEUWE MELDING' : p2000.feed.replace(/^(city|region)\//, '').replace(/-/g, ' '), 32, 2, fl ? '#ffffff' : '#fbbf24', 70);
             drawHLine(0, 9, 128, '#1e293b');
+            if (!it.length) { drawText(p2000.ok ? 'GEEN MELDINGEN' : 'GEEN DATA (OFFLINE)', 8, 28, '#94a3b8', 115); return; }
+            if (now - p2000.pageAt > 8000) { p2000.pageAt = now; p2000.page = (p2000.page + 1) % it.length; }
+            const k = p2000.page % it.length, m = it[k], p = p2000Parse(m.t), age = m.ts ? Math.max(0, Math.round((Date.now() - m.ts) / 60000)) : null;
+            drawText(`${k + 1}/${it.length}`, 104, 2, '#94a3b8', 22);
+            fillRect(0, 11, 128, 9, '#0b1120'); fillRect(0, 11, 1, 9, p.disc[1]);
+            drawText(m.time, 3, 13, '#94a3b8', 25);
+            let x = 30;
+            if (p.pr) { fillRect(x, 12, p.pr.length * 5 + 2, 8, p.disc[1]); drawText(p.pr, x + 1, 13, '#000000', 14); x += p.pr.length * 5 + 5; }
+            drawText(p.disc[0] + (p.grip ? ' ' + p.grip : ''), x, 13, p.disc[1], 60);
+            if (age !== null) { const a = age < 60 ? age + ' MIN' : Math.floor(age / 60) + ' UUR'; drawText(a, 126 - a.length * 5, 13, '#94a3b8', 36); }
+            const L = wrapTxt(p.body || m.t, 25), show = L.slice(0, 4);
+            if (L.length > 4) show[3] = show[3].slice(0, 23) + '..';
+            show.forEach((l, i) => drawText(l, 2, 23 + i * 8, '#ffffff', 124));
+            fillRect(0, 55, 128, 8, '#0b1120'); drawHLine(0, 54, 128, '#1e293b');
+            const msg = 'LAATSTE: ' + it[0].t + '   ***   ', totalW = msg.length * 5, sx = -Math.floor(state.tickerOffset % totalW);
+            drawText(msg, sx, 56, '#f87171', totalW + 128); drawText(msg, sx + totalW, 56, '#f87171', totalW + 128);
+        }
 
-            const it = p2000.filter === 'all' ? p2000.items : p2000.items.filter((m) => m.disc === p2000.filter);
-            const per = 3, pages = Math.max(1, Math.ceil(it.length / per));
-            if (now - p2000.pageAt > 7000) { p2000.pageAt = now; p2000.page = (p2000.page + 1) % pages; }
-            const pg = p2000.page % pages;
-            drawText(`${pg + 1}/${pages}`, 108, 2, '#94a3b8', 18);
+        // --- EXTRA SCHERMEN: stroom, afval, countdown, zon ---
+        const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+        const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+        async function proxyJson(raw) {
+            const wegen = [
+                ...(ui.proxy ? [async () => JSON.parse(await getText(ui.proxy + (ui.proxy.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(raw)))] : []),
+                () => getJson(raw),
+                async () => JSON.parse(await getText('https://api.allorigins.win/raw?url=' + encodeURIComponent(raw))),
+                async () => JSON.parse(await getText('https://corsproxy.io/?' + encodeURIComponent(raw)))
+            ];
+            for (const run of wegen) { try { const r = await run(); if (r) return r; } catch (e) {} }
+            return null;
+        }
+        const nlDay = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
+        const nlHour = (d) => +d.toLocaleString('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', hour12: false }) % 24;
+        const dayDiff = (a, b) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(b + 'T12:00:00Z')) / 864e5);
 
-            if (!it.length) drawText(p2000.ok ? 'GEEN MELDINGEN' : 'GEEN DATA (OFFLINE)', 8, 28, '#94a3b8', 115);
-            it.slice(pg * per, pg * per + per).forEach((m, i) => {
-                const y = 12 + i * 14;
-                const col = m.disc === 'amb' ? '#fbbf24' : (m.disc === 'pol' ? '#60a5fa' : '#f87171');
-                const tag = m.disc === 'amb' ? 'AMB' : (m.disc === 'pol' ? 'POL' : 'BRW');
-                fillRect(0, y, 2, 12, col);
-                drawText(m.time, 4, y, '#94a3b8', 25);
-                drawText(tag, 4, y + 7, col, 18);
-                wrapTxt(m.t, 19).slice(0, 2).forEach((l, k) => drawText(l, 28, y + k * 7, '#ffffff', 99));
+        const power = { days: {}, ok: false };
+        async function fetchPower() {
+            const a = new Date(Date.now() - 864e5).toISOString().slice(0, 10), b = new Date(Date.now() + 1728e5).toISOString().slice(0, 10);
+            const r = await proxyJson(`https://api.energyzero.nl/v1/energyprices?fromDate=${a}T00:00:00.000Z&tillDate=${b}T23:59:59.999Z&interval=4&usageType=1&inclBtw=true`);
+            if (!r || !r.Prices) { power.ok = false; return; }
+            const days = {};
+            r.Prices.forEach((p) => { const d = new Date(p.readingDate), k = nlDay(d); (days[k] = days[k] || {})[nlHour(d)] = p.price * 100; });
+            power.days = days; power.ok = true;
+        }
+        function renderPowerView(now) {
+            state.hitboxes = [];
+            fillRect(0, 0, 128, 9, '#0b1a12'); drawText('STROOM', 2, 2, '#4ade80', 34); drawHLine(0, 9, 128, '#1e293b');
+            const today = nlDay(new Date()), avail = Object.keys(power.days).sort().filter((k) => k >= today && Object.keys(power.days[k]).length >= 23).slice(0, 2);
+            if (!avail.length) { drawText(power.ok ? 'GEEN PRIJZEN' : 'GEEN DATA (OFFLINE)', 8, 30, '#94a3b8', 115); return; }
+            const day = avail[Math.floor(now / 9000) % avail.length], h = power.days[day], isToday = day === today, cur = nlHour(new Date());
+            const v = Array.from({ length: 24 }, (_, i) => h[i] ?? 0), mn = Math.min(...v), mx = Math.max(...v), lo = Math.min(0, mn), span = Math.max(1, mx - lo);
+            const iMin = v.indexOf(mn), iMax = v.indexOf(mx);
+            drawText(isToday ? 'VANDAAG' : 'MORGEN', 38, 2, '#fbbf24', 40);
+            if (isToday) drawText(`NU ${v[cur].toFixed(1)}CT`, 80, 2, '#ffffff', 46);
+            v.forEach((pr, i) => { const bh = Math.max(1, Math.round(((pr - lo) / span) * 30)); fillRect(4 + i * 5, 44 - bh, 4, bh, isToday && i === cur ? '#ffffff' : i === iMin ? '#4ade80' : i === iMax ? '#f87171' : '#fbbf24'); });
+            if (lo < 0) drawHLine(4, 44 - Math.round((-lo / span) * 30), 120, '#475569');
+            [0, 6, 12, 18].forEach((hr) => drawText(String(hr), 4 + hr * 5, 46, '#64748b', 12));
+            fillRect(0, 54, 128, 9, '#0b1120');
+            drawText(`LAAG ${String(iMin).padStart(2, '0')}U ${mn.toFixed(1)}`, 2, 56, '#4ade80', 62);
+            drawText(`HOOG ${String(iMax).padStart(2, '0')}U ${mx.toFixed(1)}`, 66, 56, '#f87171', 62);
+        }
+
+        const afval = { items: [], ok: false, cfg: lsGet('led_afval', { pc: '', nr: '' }), bag: lsGet('led_afval_bag', null) };
+        async function fetchAfval() {
+            const pc = (afval.cfg.pc || '').replace(/\s/g, '').toUpperCase(), nr = (afval.cfg.nr || '').trim();
+            if (!pc || !nr) { afval.ok = false; return; }
+            const base = 'https://afvalkalender.circulus-berkel.nl/rest/adressen/';
+            if (!afval.bag || afval.bag.k !== pc + nr) {
+                const a = await proxyJson(`${base}${pc}-${nr}`), id = a && a[0] && (a[0].bagId || a[0].bagid);
+                if (!id) { afval.ok = false; return; }
+                afval.bag = { k: pc + nr, id }; lsSet('led_afval_bag', afval.bag);
+            }
+            const r = await proxyJson(`${base}${afval.bag.id}/afvalstromen`);
+            if (!Array.isArray(r)) { afval.ok = false; return; }
+            afval.items = r.filter((x) => x.ophaaldatum).map((x) => {
+                const s = ((x.icon || '') + ' ' + (x.title || '')).toLowerCase();
+                const t = /gft|groente/.test(s) ? ['GFT', '#4ade80'] : /papier/.test(s) ? ['PAPIER', '#60a5fa'] : /pmd|plastic/.test(s) ? ['PLASTIC', '#fb923c'] : /kca|chemisch/.test(s) ? ['CHEMISCH', '#e879f9'] : /rest/.test(s) ? ['RESTAFVAL', '#94a3b8'] : [(x.title || '?').slice(0, 10), '#e2e8f0'];
+                return { n: t[0], c: t[1], d: String(x.ophaaldatum).slice(0, 10) };
+            }).sort((a, b) => a.d.localeCompare(b.d));
+            afval.ok = afval.items.length > 0;
+            const tm = nlDay(new Date(Date.now() + 864e5)), mo = afval.items.filter((x) => x.d === tm).map((x) => x.n);
+            if (mo.length && nlHour(new Date()) >= 17 && lsGet('led_afval_alert', '') !== tm) { lsSet('led_afval_alert', tm); queueAlert('AFVAL MORGEN', '#16a34a', mo.join(' + ')); }
+        }
+        function renderAfvalView(now) {
+            state.hitboxes = [];
+            fillRect(0, 0, 128, 9, '#0f1a10'); drawText('AFVAL', 2, 2, '#4ade80', 28); drawHLine(0, 9, 128, '#1e293b');
+            const today = nlDay(new Date()), up = afval.items.filter((x) => x.d >= today).slice(0, 5);
+            if (!up.length) {
+                drawText(!afval.cfg.pc ? 'ZET POSTCODE IN' : afval.ok ? 'GEEN OPHAALDATA' : 'GEEN DATA (OFFLINE)', 8, 24, '#94a3b8', 115);
+                if (!afval.cfg.pc) drawText('BIJ INSTELLINGEN', 8, 34, '#64748b', 115);
+                return;
+            }
+            drawText(afval.cfg.pc.replace(/\s/g, '').toUpperCase() + ' ' + afval.cfg.nr, 36, 2, '#fbbf24', 70);
+            up.forEach((x, i) => {
+                const y = 12 + i * 8, dd = dayDiff(x.d, today), blink = dd <= 1 && Math.floor(now / 500) % 2 === 0;
+                const w = dd === 0 ? 'VANDAAG' : dd === 1 ? 'MORGEN' : dd < 7 ? ['ZO', 'MA', 'DI', 'WO', 'DO', 'VR', 'ZA'][new Date(x.d + 'T12:00:00Z').getUTCDay()] + ' ' + dd + 'D' : x.d.slice(8) + '/' + x.d.slice(5, 7);
+                fillRect(1, y, 4, 6, x.c); drawText(x.n, 8, y, '#ffffff', 58); drawText(w, 68, y, blink ? '#ffffff' : x.c, 58);
             });
+        }
 
-            fillRect(0, 55, 128, 8, '#0b1120');
-            drawHLine(0, 54, 128, '#1e293b');
-            const msg = (it[0] ? `LAATSTE [${it[0].disc.toUpperCase()}]: ` + it[0].t : 'GEEN MELDINGEN') + '   ***   ';
-            const totalW = msg.length * 5, sx = -Math.floor(state.tickerOffset % totalW);
-            drawText(msg, sx, 56, '#f87171', totalW + 128);
-            drawText(msg, sx + totalW, 56, '#f87171', totalW + 128);
+        const cd = { list: lsGet('led_cd', 'KERST;2026-12-25\nNIEUWJAAR;2027-01-01\nKONINGSDAG;2027-04-27') };
+        function renderCountdownView(now) {
+            state.hitboxes = [];
+            fillRect(0, 0, 128, 9, '#1a1405'); drawText('COUNTDOWN', 2, 2, '#fbbf24', 50); drawHLine(0, 9, 128, '#1e293b');
+            const today = nlDay(new Date());
+            const rows = String(cd.list).split('\n').map((l) => l.split(';')).filter((q) => q.length >= 2 && /^\d{4}-\d\d-\d\d$/.test(q[1].trim())).map((q) => ({ n: q[0].trim(), d: dayDiff(q[1].trim(), today) })).filter((r) => r.d >= 0).sort((a, b) => a.d - b.d).slice(0, 5);
+            if (!rows.length) { drawText('GEEN DATUMS (INSTELLINGEN)', 4, 28, '#94a3b8', 120); return; }
+            rows.forEach((r, i) => { const y = 12 + i * 8, t = r.d === 0 ? 'VANDAAG!' : r.d === 1 ? '1 DAG' : r.d + ' DAGEN'; drawText(r.n.slice(0, 14), 3, y, i === 0 ? '#ffffff' : '#cbd5e1', 72); drawText(t, 125 - t.length * 5, y, i === 0 ? '#fbbf24' : '#94a3b8', 60); });
+        }
+
+        const zon = { d: null };
+        async function fetchZon() {
+            try { zon.d = (await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${state.location.lat}&longitude=${state.location.lon}&daily=sunrise,sunset,daylight_duration,uv_index_max,wind_gusts_10m_max,precipitation_sum&timezone=Europe%2FAmsterdam&forecast_days=2`)).daily; } catch (e) {}
+        }
+        function renderSunView(now) {
+            state.hitboxes = [];
+            fillRect(0, 0, 128, 9, '#1a1405'); drawText('ZON & LUCHT', 2, 2, '#fbbf24', 60); drawHLine(0, 9, 128, '#1e293b');
+            const d = zon.d; if (!d) { drawText('GEEN DATA (OFFLINE)', 8, 28, '#94a3b8', 115); return; }
+            const dl = Math.round(d.daylight_duration[0] / 60), uv = d.uv_index_max[0];
+            [['OPKOMST', d.sunrise[0].slice(11, 16), '#fbbf24'], ['ONDERGANG', d.sunset[0].slice(11, 16), '#fb923c'], ['DAGLICHT', `${Math.floor(dl / 60)}U ${dl % 60}M`, '#e2e8f0'], ['UV MAX', String(Math.round(uv)), uv >= 6 ? '#f87171' : '#4ade80'], ['WINDSTOOT', Math.round(d.wind_gusts_10m_max[0]) + ' KM/U', '#60a5fa'], ['NEERSLAG', d.precipitation_sum[0].toFixed(1) + ' MM', '#38bdf8']]
+                .forEach((r, i) => { const y = 12 + i * 7; drawText(r[0], 3, y, '#94a3b8', 60); drawText(r[1], 70, y, r[2], 55); });
+        }
+        function initExtra() {
+            const pc = document.getElementById('afvalPc'), nr = document.getElementById('afvalNr'), cl = document.getElementById('cdInput');
+            pc.value = afval.cfg.pc; nr.value = afval.cfg.nr; cl.value = cd.list;
+            const save = () => { afval.cfg = { pc: pc.value, nr: nr.value }; lsSet('led_afval', afval.cfg); afval.bag = null; fetchAfval(); };
+            pc.addEventListener('change', save); nr.addEventListener('change', save);
+            cl.addEventListener('input', () => { cd.list = cl.value; lsSet('led_cd', cd.list); });
+            fetchPower(); setInterval(fetchPower, 1800000); fetchAfval(); setInterval(fetchAfval, 1800000); fetchZon(); setInterval(fetchZon, 3600000);
         }
 
         const alerts = { q: [], cur: null, until: 0 };
@@ -1608,7 +1335,7 @@
         function cycleTheme() { const k = Object.keys(THEMES); setTheme(k[(k.indexOf(ui.theme) + 1) % k.length]); }
 
         function stripAddr(t) {
-            return t.replace(/\b\d{4}\s?[A-Z]{2}\b/g, '').replace(/(\S+)\s+(\d{1,4}[a-zA-Z]?)(?=\s|$)/g, (m, w) => /^(P|A|B|PRIO|RIT|LAP)$/i.test(w) ? m : w).replace(/\s{2,}/g, ' ').trim();
+            return t.replace(/\b\d{4}\s?[A-Z]{2}\b/g, '').replace(/(\S+)\s+(\d{1,4}[a-zA-Z]?)(?=\s|$)/g, (m, w) => /^(P|A|B|PRIO|RIT|LAP|GRIP)$/i.test(w) ? m : w).replace(/\s{2,}/g, ' ').trim();
         }
 
         const rain = { vals: [], step: 5, ok: false, src: '', alertedAt: 0 };
@@ -1743,7 +1470,7 @@
         function updateSrcTag() {
             const el = document.getElementById('srcTag');
             if (!el) return;
-            el.textContent = `· P2000 ${p2000.ok ? 'OK' : 'UIT'} · SPORT ${sport.ok ? 'OK' : 'UIT'} · STROOM ${state.power.ok ? 'LIVE' : 'SCHATTING'} · NIEUWS ${news.ok ? 'OK' : 'UIT'}`;
+            el.textContent = `· P2000 ${p2000.ok ? 'OK' : 'UIT'} · SPORT ${sport.ok ? 'OK' : 'UIT'} · REGEN ${rain.ok ? rain.src : 'UIT'} · NIEUWS ${news.ok ? 'OK' : 'UIT'}`;
         }
         function softReload() { const t = new Date(); if (t.getHours() === 4 && t.getMinutes() === 0 && Date.now() - bootAt > 120000) location.reload(); }
 
@@ -1848,10 +1575,10 @@
             else if (state.activeView === 'rain') renderRainView(now);
             else if (state.activeView === 'table') renderTableView(now);
             else if (state.activeView === 'news') renderNewsView(now);
-            else if (state.activeView === 'power') renderPowerView();
-            else if (state.activeView === 'waste') renderWasteView();
-            else if (state.activeView === 'countdown') renderCountdownView();
-            else if (state.activeView === 'abn') renderAbnView();
+            else if (state.activeView === 'afval') renderAfvalView(now);
+            else if (state.activeView === 'stroom') renderPowerView(now);
+            else if (state.activeView === 'countdown') renderCountdownView(now);
+            else if (state.activeView === 'zon') renderSunView(now);
 
             renderTransitionOverlay(dt);
             renderAutoCycleProgressBar(now);
@@ -1874,10 +1601,7 @@
                     activeCategory: state.activeCategory,
                     sportCycle: sport.cycleLeagues,
                     sportMaxPages: sport.maxPagesPerLeague,
-                    sportLiveFirst: sport.liveFirst,
-                    waste: state.waste,
-                    countdown: state.countdown,
-                    abn: state.abn
+                    sportLiveFirst: sport.liveFirst
                 };
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
                 const ind = document.getElementById('saveIndicator');
@@ -1905,9 +1629,6 @@
                 if (typeof d.sportCycle === 'boolean') sport.cycleLeagues = d.sportCycle;
                 if (typeof d.sportMaxPages === 'number') sport.maxPagesPerLeague = d.sportMaxPages;
                 if (typeof d.sportLiveFirst === 'boolean') sport.liveFirst = d.sportLiveFirst;
-                if (d.waste && Array.isArray(d.waste.pickups) && d.waste.pickups.length >= 2) state.waste = d.waste;
-                if (d.countdown && d.countdown.targetIso) state.countdown = { ...state.countdown, ...d.countdown };
-                if (d.abn && typeof d.abn.price === 'number') state.abn = { ...state.abn, ...d.abn };
             } catch (e) {}
         }
 
@@ -2011,23 +1732,23 @@
             const ctxTag = document.getElementById('bezelContextTag');
             const rightTag = document.getElementById('bezelRightTag');
 
-            const titles = {
-                f1: ['PITWALL // F1 BOX', state.f1.subMode === 'race' ? `LAP ${state.f1.lap}/${state.f1.totalLaps}` : state.f1.apiSourceLabel],
-                weather: ['METEO // PIXEL', `${state.weather.tempC.toFixed(1)}°C`],
-                sport: ['SCOREBOARD // LIVE', state.autoCycle ? `AUTO ${state.cycleIntervalSec}S` : 'SPORT'],
-                p2000: ['P2000 // MELDINGEN', p2000.feed.split('/').pop().toUpperCase()],
-                rain: ['REGEN // RADAR', rain.ok ? rain.src : 'RADAR'],
-                table: ['COMPETITIE // STAND', SPORT_LEAGUES[sport.league] || 'STAND'],
-                news: ['NIEUWS // NOS', NEWS_FEEDS[news.feed] || 'NOS'],
-                power: ['ENERGIE // STROOMPRIJS', `LAAG ${state.power.cheapestHour}`],
-                waste: ['AFVALKALENDER', state.waste.pickups[0]?.type || 'AFVAL'],
-                countdown: ['AFTELKLOK', state.countdown.title || 'EVENT'],
-                abn: ['ABN PROFIELFONDS', `€${Number(state.abn.price).toFixed(2)}`]
-            };
-            const pair = titles[state.activeView] || ['CHRONO // LED', state.autoCycle ? `AUTO ${state.cycleIntervalSec}S` : 'KLOK MODUS'];
-            brand.textContent = pair[0];
-            ctxTag.textContent = state.location.locationName;
-            rightTag.textContent = pair[1];
+            if (state.activeView === 'f1') {
+                brand.textContent = 'PITWALL // F1 BOX';
+                ctxTag.textContent = state.f1.subMode === 'race' ? 'DEMO GRAND PRIX' : 'WK STAND & AFTELLER';
+                rightTag.textContent = state.f1.subMode === 'race' ? `LAP ${state.f1.lap}/${state.f1.totalLaps}` : state.f1.apiSourceLabel;
+            } else if (state.activeView === 'weather') {
+                brand.textContent = 'METEO // PIXEL';
+                ctxTag.textContent = state.location.locationName;
+                rightTag.textContent = `${state.weather.tempC.toFixed(1)}°C`;
+            } else {
+                brand.textContent = state.activeView === 'sport'
+                    ? 'SCOREBOARD // LIVE'
+                    : state.activeView === 'p2000'
+                        ? 'P2000 // MELDINGEN'
+                        : ({ rain: 'REGEN // RADAR', table: 'COMPETITIE // STAND', news: 'NIEUWS // NOS' }[state.activeView] || 'CHRONO // LED');
+                ctxTag.textContent = state.location.locationName;
+                rightTag.textContent = state.autoCycle ? `AUTO ${state.cycleIntervalSec}S` : 'KLOK MODUS';
+            }
         }
 
         async function copyToClipboardSafe(text) {
@@ -2088,6 +1809,7 @@
                 if (e.key === 'ArrowRight') setActiveView(VIEW_ORDER[(vi + 1) % vn], true);
                 else if (e.key === 'ArrowLeft') setActiveView(VIEW_ORDER[(vi + vn - 1) % vn], true);
                 else if (e.key === 'Enter') setAutoCycle(!state.autoCycle);
+                else if (/^[1-8]$/.test(e.key)) setActiveView(VIEW_ORDER[+e.key - 1], true);
                 else if (e.key === 't' || e.key === 'T') cycleTheme();
             });
 
@@ -2108,16 +1830,11 @@
                     sportmax: String(sport.maxPagesPerLeague),
                     sportlive: sport.liveFirst ? '1' : '0',
                     p2000: p2000.feed,
-                    p2000filter: p2000.filter,
                     p2000jump: p2000.jump ? '1' : '0',
                     p2000priv: p2000.priv ? '1' : '0',
                     proxy: ui.proxy,
                     news: news.feed,
-                    theme: ui.theme,
-                    cdTitle: state.countdown.title,
-                    cdDate: state.countdown.targetIso,
-                    abnPrice: String(state.abn.price),
-                    abnChg: String(state.abn.changePct)
+                    theme: ui.theme
                 });
                 await copyToClipboardSafe(`${baseUrl}?${q}`);
                 const btn = document.getElementById('copyTvUrlBtn');
@@ -2157,7 +1874,7 @@
                 state.location.locationName = name;
                 inputLat.value = state.location.lat.toFixed(4);
                 inputLon.value = state.location.lon.toFixed(4);
-                fetchWeatherData(); fetchRain(); fetchPowerPrices();
+                fetchWeatherData(); fetchRain();
                 updateBezelStatus();
                 saveSettingsToStorage();
             }
@@ -2197,51 +1914,6 @@
                 glowLabel.textContent = `${v}%`;
             });
             glowSlider.addEventListener('change', saveSettingsToStorage);
-
-            // Afvalkalender controls
-            const w1d = document.getElementById('wasteDate1Input');
-            const w1t = document.getElementById('wasteType1Select');
-            const w2d = document.getElementById('wasteDate2Input');
-            const w2t = document.getElementById('wasteType2Select');
-            w1d.value = state.waste.pickups[0]?.date || tomorrowIsoDate();
-            w1t.value = state.waste.pickups[0]?.type || 'GROEN (GFT)';
-            w2d.value = state.waste.pickups[1]?.date || inDaysIsoDate(5);
-            w2t.value = state.waste.pickups[1]?.type || 'REST';
-            document.getElementById('saveWasteBtn').addEventListener('click', () => {
-                state.waste.pickups = [
-                    { date: w1d.value || tomorrowIsoDate(), type: w1t.value },
-                    { date: w2d.value || inDaysIsoDate(5), type: w2t.value }
-                ];
-                saveSettingsToStorage();
-                setActiveView('waste', true);
-            });
-
-            // Countdown controls
-            const cdTitle = document.getElementById('countdownTitleInput');
-            const cdDate = document.getElementById('countdownDateInput');
-            cdTitle.value = state.countdown.title;
-            cdDate.value = state.countdown.targetIso;
-            document.getElementById('saveCountdownBtn').addEventListener('click', () => {
-                state.countdown.title = (cdTitle.value || 'VAKANTIE').trim().toUpperCase();
-                if (cdDate.value) state.countdown.targetIso = cdDate.value;
-                saveSettingsToStorage();
-                setActiveView('countdown', true);
-            });
-
-            // ABN controls
-            const abnP = document.getElementById('abnPriceInput');
-            const abnC = document.getElementById('abnChangeInput');
-            abnP.value = state.abn.price;
-            abnC.value = state.abn.changePct;
-            document.getElementById('saveAbnBtn').addEventListener('click', () => {
-                const pv = parseFloat(abnP.value);
-                const cv = parseFloat(abnC.value);
-                if (!isNaN(pv)) state.abn.price = pv;
-                if (!isNaN(cv)) state.abn.changePct = cv;
-                state.abn.updatedAt = new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-                saveSettingsToStorage();
-                setActiveView('abn', true);
-            });
 
             document.getElementById('btnF1ModeStandings').addEventListener('click', () => {
                 state.f1.subMode = 'standings';
@@ -2314,16 +1986,11 @@
             if (params.get('sportlive') === '1') sport.liveFirst = true;
 
             if (params.get('p2000')) p2000.feed = params.get('p2000').replace(/[^a-z0-9\/-]/gi, '').toLowerCase();
-            if (['all', 'brw', 'amb', 'pol'].includes(params.get('p2000filter'))) p2000.filter = params.get('p2000filter');
             if (params.get('p2000jump') === '1') p2000.jump = true;
             if (params.get('p2000priv') === '0') p2000.priv = false;
             if (/^https:\/\//.test(params.get('proxy') || '')) ui.proxy = params.get('proxy');
             if (NEWS_FEEDS[params.get('news')]) news.feed = params.get('news');
             if (THEMES[params.get('theme')] !== undefined) ui.theme = params.get('theme');
-            if (params.get('cdTitle')) state.countdown.title = params.get('cdTitle').toUpperCase();
-            if (params.get('cdDate')) state.countdown.targetIso = params.get('cdDate');
-            if (num('abnPrice') !== null) state.abn.price = num('abnPrice');
-            if (num('abnChg') !== null) state.abn.changePct = num('abnChg');
 
             if (!isNaN(urlCycle) && urlCycle >= 5 && urlCycle <= 120) {
                 state.cycleIntervalSec = urlCycle;
@@ -2331,28 +1998,19 @@
 
             resizeCanvas();
 
-            const navContainer = document.getElementById('mainViewNav');
-            const cbGrid = document.getElementById('playlistCheckboxesGrid');
-            const extraViews = [
-                ['rain', '🌧', 'REGEN', 'Regen'],
-                ['table', '🏆', 'TABEL', 'Tabel'],
-                ['news', '📰', 'NIEUWS', 'Nieuws'],
-                ['power', '⚡', 'STROOM', 'Stroomprijs'],
-                ['waste', '🗑️', 'AFVAL', 'Afvalkalender'],
-                ['countdown', '⏳', 'AFTEL', 'Afteller'],
-                ['abn', '🏦', 'ABN', 'ABN Fonds']
-            ];
-            extraViews.forEach(([k, ic, lb, fullLb]) => {
+            const sBtn = document.querySelector('[data-view="sport"]');
+            const sCb = document.querySelector('.cycle-cb[value="sport"]').closest('label');
+            [['rain', '🌧', 'REGEN'], ['table', '🏆', 'TABEL'], ['news', '📰', 'NIEUWS'], ['afval', '🗑', 'AFVAL'], ['stroom', '⚡', 'STROOM'], ['countdown', '⏳', 'COUNTDOWN'], ['zon', '☀', 'ZON']].forEach(([k, ic, lb]) => {
                 const b = document.createElement('button');
                 b.dataset.view = k;
-                b.className = 'main-view-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer text-slate-400 hover:text-slate-200 border border-transparent';
+                b.className = sBtn.className;
                 b.innerHTML = `<span>${ic}</span><span>${lb}</span>`;
-                navContainer.appendChild(b);
+                sBtn.parentNode.appendChild(b);
 
-                const lbl = document.createElement('label');
-                lbl.className = 'flex items-center gap-2 p-2 rounded-xl bg-slate-800/70 border border-slate-700/80 cursor-pointer hover:border-slate-600';
-                lbl.innerHTML = `<input type="checkbox" class="cycle-cb accent-amber-500 rounded" value="${k}" ${state.cyclePlaylist.includes(k) ? 'checked' : ''}><span>${ic} ${fullLb}</span>`;
-                cbGrid.appendChild(lbl);
+                const l = sCb.cloneNode(true);
+                l.querySelector('input').value = k;
+                l.querySelector('span').textContent = `${ic} ${lb[0] + lb.slice(1).toLowerCase()}`;
+                sCb.parentNode.appendChild(l);
             });
 
             setupEventListeners();
@@ -2368,93 +2026,108 @@
             document.getElementById('p2000PrivCb').checked = p2000.priv;
             document.getElementById('p2000PrivCb').addEventListener('change', (e) => { p2000.priv = e.target.checked; p2000.lastKey = ''; saveP2000(); fetchP2000(); });
 
-            const pFilt = document.getElementById('p2000FilterSelect');
-            pFilt.value = p2000.filter;
-            pFilt.addEventListener('change', () => { p2000.filter = pFilt.value; p2000.page = 0; saveP2000(); });
-
-            const pFeed = document.getElementById('p2000FeedInput');
-            pFeed.value = p2000.feed;
-            pFeed.addEventListener('change', () => {
-                p2000.feed = pFeed.value.trim().replace(/[^a-z0-9\/-]/gi, '').toLowerCase() || 'city/apeldoorn';
-                pFeed.value = p2000.feed;
-                p2000.items = []; p2000.lastKey = ''; p2000.page = 0;
-                saveP2000(); fetchP2000();
+            let sx0 = 0, sy0 = 0, swiped = false;
+            canvas.addEventListener('pointerdown', (e) => { sx0 = e.clientX; sy0 = e.clientY; swiped = false; });
+            canvas.addEventListener('pointerup', (e) => {
+                const dx = e.clientX - sx0, dy = e.clientY - sy0;
+                if (Math.abs(dx) > 60 && Math.abs(dy) < 50) {
+                    swiped = true;
+                    const i = VIEW_ORDER.indexOf(state.activeView);
+                    setActiveView(VIEW_ORDER[(i + (dx < 0 ? 1 : VIEW_ORDER.length - 1)) % VIEW_ORDER.length], true);
+                }
             });
-            const pJump = document.getElementById('p2000JumpCb');
-            pJump.checked = p2000.jump;
-            pJump.addEventListener('change', () => { p2000.jump = pJump.checked; saveP2000(); });
+            canvas.addEventListener('click', (e) => { if (swiped) { e.stopImmediatePropagation(); swiped = false; } }, true);
 
-            const leagueSel = document.getElementById('sportLeagueSelect');
-            LEAGUE_KEYS.forEach((k) => leagueSel.add(new Option(SPORT_LEAGUES[k], k)));
-            leagueSel.value = sport.league;
-            leagueSel.addEventListener('change', () => { switchToLeague(leagueSel.value); setActiveView('sport', true); });
+            const lsel = document.getElementById('sportLeagueSelect');
+            Object.entries(SPORT_LEAGUES).forEach(([k, v]) => lsel.add(new Option(v, k)));
+            lsel.value = sport.league;
+            lsel.addEventListener('change', () => switchToLeague(lsel.value, false));
 
-            const sCycle = document.getElementById('sportCycleCb');
-            sCycle.checked = sport.cycleLeagues;
-            sCycle.addEventListener('change', () => {
-                sport.cycleLeagues = sCycle.checked;
+            const scCb = document.getElementById('sportCycleCb');
+            scCb.checked = sport.cycleLeagues;
+            scCb.addEventListener('change', () => {
+                sport.cycleLeagues = scCb.checked;
                 sport.pausedByUser = false;
-                updateSportCycleHint(); saveSettingsToStorage();
+                updateSportCycleHint();
+                if (sport.cycleLeagues) prefetchAllLeagues();
+                saveSettingsToStorage();
             });
-            const sMax = document.getElementById('sportMaxPagesSelect');
-            sMax.value = String(sport.maxPagesPerLeague);
-            sMax.addEventListener('change', () => {
-                sport.maxPagesPerLeague = parseInt(sMax.value, 10) || 0;
+
+            const maxSel = document.getElementById('sportMaxPagesSelect');
+            maxSel.value = String(sport.maxPagesPerLeague);
+            maxSel.addEventListener('change', () => {
+                sport.maxPagesPerLeague = parseInt(maxSel.value, 10) || 0;
                 sport.page = 0;
-                updateSportCycleHint(); saveSettingsToStorage();
-            });
-            const sLive = document.getElementById('sportLiveFirstCb');
-            sLive.checked = sport.liveFirst;
-            sLive.addEventListener('change', () => { sport.liveFirst = sLive.checked; sport.page = 0; saveSettingsToStorage(); });
-
-            const newsSel = document.getElementById('newsFeed');
-            Object.entries(NEWS_FEEDS).forEach(([k, v]) => newsSel.add(new Option(v, k)));
-            newsSel.value = news.feed;
-            newsSel.addEventListener('change', () => {
-                news.feed = newsSel.value;
-                news.items = []; news.idx = 0; news.ok = false;
-                try { localStorage.setItem('led_news', news.feed); } catch (e) {}
-                fetchNews();
+                updateSportCycleHint();
+                saveSettingsToStorage();
             });
 
-            let touchX = null;
-            canvas.addEventListener('touchstart', (e) => { touchX = e.changedTouches[0].clientX; }, { passive: true });
-            canvas.addEventListener('touchend', (e) => {
-                if (touchX === null) return;
-                const dx = e.changedTouches[0].clientX - touchX;
-                touchX = null;
-                if (Math.abs(dx) < 50) return;
-                const i = VIEW_ORDER.indexOf(state.activeView), n = VIEW_ORDER.length;
-                setActiveView(VIEW_ORDER[(i + (dx < 0 ? 1 : n - 1)) % n], true);
-            }, { passive: true });
+            const liveCb = document.getElementById('sportLiveFirstCb');
+            liveCb.checked = sport.liveFirst;
+            liveCb.addEventListener('change', () => {
+                sport.liveFirst = liveCb.checked;
+                sport.page = 0;
+                saveSettingsToStorage();
+            });
+            updateSportCycleHint();
+
+            const pin = document.getElementById('p2000FeedInput'), pj = document.getElementById('p2000JumpCb');
+            pin.value = p2000.feed; pj.checked = p2000.jump;
+            pin.addEventListener('change', () => {
+                let f = pin.value.trim().toLowerCase().replace(/[^a-z0-9\/-]/g, '');
+                if (f && !f.includes('/')) f = 'city/' + f;
+                p2000.feed = f || 'city/lichtenvoorde';
+                pin.value = p2000.feed;
+                p2000.items = [];
+                p2000.lastKey = '';
+                saveP2000();
+                fetchP2000();
+            });
+            pj.addEventListener('change', () => { p2000.jump = pj.checked; saveP2000(); });
+
+            const nf = document.getElementById('newsFeed');
+            Object.entries(NEWS_FEEDS).forEach(([k, v]) => nf.add(new Option(v, k)));
+            nf.value = news.feed;
+            nf.addEventListener('change', () => { news.feed = nf.value; news.idx = 0; try { localStorage.setItem('led_news', news.feed); } catch (e) {} fetchNews(); });
 
             initF1State();
-            updateSportCycleHint();
-            setAutoCycle(isTvParam ? true : state.autoCycle);
-            const startView = VIEW_ORDER.includes(urlMode) ? urlMode : (isTvParam ? state.cyclePlaylist[0] : state.activeView);
-            setActiveView(startView, false);
-            if (isTvParam) setKioskMode(true);
 
-            fetchWeatherData(); fetchRain(); fetchPowerPrices(); fetchP2000(); fetchNews(); fetchTable();
-            fetchSport(); prefetchAllLeagues();
+            if (urlMode && VIEW_ORDER.includes(urlMode)) {
+                setActiveView(urlMode, false);
+            } else if (urlCat && CATEGORIES[urlCat]) {
+                setActiveView(CATEGORIES[urlCat].views[0], false);
+            } else {
+                setActiveView(state.activeView, false);
+            }
 
-            const every = (sec, fn) => setInterval(fn, sec * 1000);
-            every(30, () => fetchSport());
-            every(60, fetchP2000);
-            every(300, () => { fetchRain(); fetchNews(); fetchF1JolpicaAndOpenF1(); });
-            every(600, () => { fetchWeatherData(); fetchTable(); });
-            every(1800, fetchPowerPrices);
-            every(1, () => {
-                updateBezelStatus();
-                const badge = document.getElementById('f1SessionBadge');
-                if (badge) badge.textContent = state.f1.openF1LiveActive ? `LIVE: ${state.f1.openF1SessionName}` : 'WK STAND & AFTELLER';
-            });
-            every(5, updateSrcTag);
-            every(20, softReload);
-            every(90, () => {
-                state.pixelShiftX = Math.floor(Math.random() * 3) - 1;
-                state.pixelShiftY = Math.floor(Math.random() * 3) - 1;
-            });
+            if (isTvParam) {
+                setAutoCycle(true);
+                setKioskMode(true);
+            } else {
+                setAutoCycle(state.autoCycle);
+            }
+
+            fetchWeatherData();
+            fetchNews(); setInterval(fetchNews, 300000);
+            fetchSport(); setInterval(() => {
+                fetchSport(sport.league);
+                if (sport.cycleLeagues) prefetchAllLeagues();
+            }, 30000);
+            if (sport.cycleLeagues) prefetchAllLeagues();
+            fetchP2000(); setInterval(fetchP2000, 60000); initExtra();
+            fetchRain(); setInterval(fetchRain, 300000);
+            fetchTable(); setInterval(() => fetchTable(sport.league), 300000);
+            setInterval(updateSrcTag, 3000);
+            setInterval(softReload, 60000);
+            setInterval(fetchWeatherData, 600000);
+            setInterval(fetchF1JolpicaAndOpenF1, 1800000);
+
+            setInterval(() => {
+                const shifts = [[0, 0], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
+                const next = shifts[Math.floor(Math.random() * shifts.length)];
+                state.pixelShiftX = next[0];
+                state.pixelShiftY = next[1];
+            }, 120000);
 
             requestAnimationFrame(mainLoop);
         };
