@@ -830,7 +830,8 @@
         /* =====================================================================
            DATA FETCHING (MET NETTE FALLBACKS)
         ===================================================================== */
-        async function fetchWeather() {
+        async function fetchWeather() { if (window.__live && window.__live.fetchWeather) return window.__live.fetchWeather(); return fetchWeather_orig(); }
+        async function fetchWeather_orig() {
             const { lat, lon } = state.location;
             const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m&hourly=precipitation_probability&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=Europe%2FAmsterdam&forecast_days=2`;
             try {
@@ -882,7 +883,8 @@
             }
         }
 
-        async function fetchP2000() {
+        async function fetchP2000() { if (window.__live && window.__live.fetchP2000) return window.__live.fetchP2000(); return fetchP2000_orig(); }
+        async function fetchP2000_orig() {
             const feed = (state.p2000.feed || 'city/apeldoorn').trim();
             const rssUrl = `https://www.alarmeringen.nl/feeds/${feed}.rss`;
             const proxyUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`;
@@ -914,7 +916,8 @@
             }
         }
 
-        async function fetchNews() {
+        async function fetchNews() { if (window.__live && window.__live.fetchNews) return window.__live.fetchNews(); return fetchNews_orig(); }
+        async function fetchNews_orig() {
             const st = document.getElementById('newsStatus');
             const src = state.news.source;
             const targetUrl = src === 'apeldoorn'
@@ -956,7 +959,8 @@
             }
         }
 
-        async function fetchF1NextRace() {
+        async function fetchF1NextRace() { if (window.__live && window.__live.fetchF1NextRace) return window.__live.fetchF1NextRace(); return fetchF1NextRace_orig(); }
+        async function fetchF1NextRace_orig() {
             try {
                 const yr = new Date().getFullYear();
                 for (const u of ['https://api.jolpi.ca/ergast/f1/current/next.json', `https://api.jolpi.ca/ergast/f1/${yr + 1}.json`]) {
@@ -973,7 +977,8 @@
             } catch (e) {}
         }
 
-        async function fetchF1Standings() {
+        async function fetchF1Standings() { if (window.__live && window.__live.fetchF1Standings) return window.__live.fetchF1Standings(); return fetchF1Standings_orig(); }
+        async function fetchF1Standings_orig() {
             try {
                 const [drvRes, conRes] = await Promise.all([
                     fetch('https://api.jolpi.ca/ergast/f1/current/driverStandings.json'),
@@ -1656,16 +1661,93 @@
     const $ = id => document.getElementById(id);
     const eur = v => '€' + v.toFixed(2).replace('.', ',');
     const hhmm = d => d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+
+    /* ---- LIVE-STATUS: alles moet live zijn, nooit demo-data als echt tonen ---- */
+    const SRC = { weather: ['Weer', 30], stroom: ['Stroom', 90], sport: ['Sport', 15], news: ['Nieuws', 30], p2000: ['P2000', 10], f1: ['F1', 1440] };
+    const LV = state.live = {}; Object.keys(SRC).forEach(k => LV[k] = { ok: false, t: 0, tried: false, src: '' });
+    const mark = (k, ok, src) => { const e = LV[k]; e.tried = true; if (ok) { e.ok = true; e.t = Date.now(); if (src) e.src = src; } };
+    const fresh = k => LV[k].ok && Date.now() - LV[k].t < SRC[k][1] * 60000;
+    const VSRC = { clock: 'weather', weather: 'weather', rain: 'weather', wandel: 'weather', stroom: 'stroom', sport: 'sport', table: 'sport', f1: 'f1', news: 'news', p2000: 'p2000' };
+    const isLive = v => { const k = VSRC[v]; return !k || (k === 'stroom' ? state.stroom.live && fresh(k) : fresh(k)); };
+    const isPending = v => { const k = VSRC[v]; return !!k && !LV[k].tried; };
+    state.f1.nextLive = false;
+    function noData(v) {
+        clearBuffer('#030405'); const k = VSRC[v], p = isPending(v);
+        drawText(p ? 'LADEN...' : 'GEEN LIVE DATA', 4, 12, p ? '#fbbf24' : '#f87171', 120);
+        if (!p) { drawText(SRC[k][0].toUpperCase() + ': NIET BEREIKBAAR', 4, 26, '#94a3b8', 124); drawText(LV[k].t ? 'LAATST LIVE ' + hhmm(new Date(LV[k].t)) : 'NOG NIET LIVE GEWEEST', 4, 36, '#64748b', 124); drawText('OPNIEUW PROBEREN...', 4, 50, '#475569', 124); }
+    }
+    [['renderWeather', 'weather'], ['renderRain', 'rain'], ['renderWandelVeluwe', 'wandel'], ['renderP2000', 'p2000'], ['renderNews', 'news'], ['renderSport', 'sport'], ['renderTable', 'table'], ['renderF1', 'f1']].forEach(([fn, v]) => {
+        const o = window[fn]; window[fn] = function (...a) { if (!isLive(v)) { noData(v); return; } o.apply(this, a); if (v === 'f1' && !state.f1.nextLive) { fillRect(0, 55, 128, 9, '#030405'); drawText('VOLGENDE RACE: ONBEKEND', 4, 56, '#64748b', 124); } };
+    });
+    { const o = window.renderClockWeatherSun; window.renderClockWeatherSun = function () { o(); if (!isLive('clock')) { fillRect(77, 3, 51, 27, '#030405'); drawText('GEEN LIVE', 82, 8, '#f87171', 44); drawText('WEER', 82, 16, '#f87171', 44); fillRect(0, 33, 128, 31, '#030405'); drawText('ZON: GEEN LIVE DATA', 4, 44, '#64748b', 124); } }; }
+    async function getRssItems(url) {
+        const enc = encodeURIComponent(url);
+        const toTs = x => { if (!x) return Date.now(); const d = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(x) ? new Date(x.replace(' ', 'T') + 'Z') : new Date(x); return isNaN(d) ? Date.now() : d.getTime(); };
+        const xml = t => { const d = new DOMParser().parseFromString(t, 'text/xml'), it = [...d.querySelectorAll('item')]; if (!it.length) throw new Error('xml'); return it.map(i => ({ title: i.querySelector('title') ? i.querySelector('title').textContent : '', ts: toTs(i.querySelector('pubDate') ? i.querySelector('pubDate').textContent : ''), guid: (i.querySelector('guid') || i.querySelector('link') || {}).textContent || '' })); };
+        const tries = [
+            async () => { const r = await fetch('https://api.rss2json.com/v1/api.json?rss_url=' + enc); if (!r.ok) throw 0; const j = await r.json(); if (j.status !== 'ok' || !(j.items || []).length) throw 0; return j.items.map(i => ({ title: i.title, ts: toTs(i.pubDate), guid: i.guid || i.link || '' })); },
+            async () => { const r = await fetch('https://api.allorigins.win/raw?url=' + enc); if (!r.ok) throw 0; return xml(await r.text()); },
+            async () => { const r = await fetch('https://corsproxy.io/?url=' + enc); if (!r.ok) throw 0; return xml(await r.text()); }
+        ];
+        for (const t of tries) { try { const r = await t(); if (r.length) return r; } catch (e) {} }
+        throw new Error('rss');
+    }
+    let wRetry = 0;
+    window.__live = {
+        fetchWeather: async () => { state.weather.loaded = false; await fetchWeather_orig(); mark('weather', state.weather.loaded, 'Open-Meteo'); if (!state.weather.loaded && !wRetry) { wRetry = 1; setTimeout(() => { wRetry = 0; fetchWeather(); }, 20000); } },
+        fetchP2000: async () => {
+            const feed = (state.p2000.feed || 'city/apeldoorn').trim(), st = $('p2000Status');
+            try {
+                const items = await getRssItems(`https://www.alarmeringen.nl/feeds/${feed}.rss`), top = items[0], isNew = state.p2000.lastTopId && state.p2000.lastTopId !== top.guid; state.p2000.lastTopId = top.guid;
+                state.p2000.items = items.slice(0, 6).map(it => { let txt = (it.title || '').replace(/\s+/g, ' ').trim(); if (state.p2000.hideHouseNr) txt = txt.replace(/\b\d{1,4}[a-zA-Z]?\b/g, '').replace(/\s{2,}/g, ' ').trim(); const u = txt.toUpperCase(); return { type: u.includes('BRW') || u.includes('BRAND') ? 'BRW' : (u.includes('POL') ? 'POL' : 'AMBU'), area: (feed.split('/')[1] || 'APELDOORN').toUpperCase(), ageMin: Math.max(0, Math.round((Date.now() - it.ts) / 60000)), text: txt }; });
+                mark('p2000', true, 'alarmeringen.nl'); state.p2000.status = `Live feed OK (${hhmm(new Date())})`;
+                if (isNew && state.p2000.jumpOnNew) switchView('p2000');
+            } catch (e) { mark('p2000', false); state.p2000.status = 'Geen live feed'; }
+            if (st) st.textContent = state.p2000.status;
+        },
+        fetchNews: async () => {
+            const st = $('newsStatus'), sp = state.news.source === 'sport';
+            try { const items = await getRssItems(sp ? 'https://feeds.nos.nl/nossport' : 'https://feeds.nos.nl/nosnieuwsalgemeen'); state.news.items = items.slice(0, 10).map(i => ({ src: sp ? 'NOS SPORT' : 'NOS', title: i.title })); mark('news', true, 'NOS'); state.news.status = `Live (${state.news.items.length} items)`; }
+            catch (e) { mark('news', false); state.news.status = 'Geen live feed'; }
+            if (st) st.textContent = state.news.status;
+        },
+        fetchF1Standings: async () => {
+            let ok = false;
+            try {
+                const [dr, cr] = await Promise.all([fetch('https://api.jolpi.ca/ergast/f1/current/driverStandings.json'), fetch('https://api.jolpi.ca/ergast/f1/current/constructorStandings.json')]);
+                const dl = ((await dr.json()).MRData.StandingsTable.StandingsLists[0] || {}).DriverStandings, cl = ((await cr.json()).MRData.StandingsTable.StandingsLists[0] || {}).ConstructorStandings;
+                if (dl && dl.length) { state.f1.drivers = dl.slice(0, 5).map((x, i) => ({ pos: parseInt(x.position, 10) || i + 1, code: x.Driver.code || 'DRV', team: ((x.Constructors[0] || {}).name || 'TEAM').toUpperCase().slice(0, 9), color: '#f59e0b', pts: Math.round(parseFloat(x.points) || 0) })); ok = true; }
+                if (cl && cl.length) state.f1.constructors = cl.slice(0, 4).map((x, i) => ({ pos: parseInt(x.position, 10) || i + 1, team: x.Constructor.name.toUpperCase().slice(0, 9), color: '#38bdf8', pts: Math.round(parseFloat(x.points) || 0) }));
+            } catch (e) {}
+            mark('f1', ok, 'Jolpica');
+        },
+        fetchF1NextRace: async () => {
+            try {
+                const yr = new Date().getFullYear();
+                for (const u of ['https://api.jolpi.ca/ergast/f1/current/next.json', `https://api.jolpi.ca/ergast/f1/${yr + 1}.json`]) {
+                    const r = await fetch(u); if (!r.ok) continue;
+                    const race = ((await r.json()).MRData.RaceTable.Races || []).find(x => new Date(`${x.date}T${x.time || '12:00:00Z'}`) > new Date());
+                    if (race) { state.f1.nextRaceName = race.raceName.replace('Grand Prix', 'GP').toUpperCase(); state.f1.nextRaceDate = new Date(`${race.date}T${race.time || '12:00:00Z'}`); state.f1.nextLive = true; return; }
+                }
+                state.f1.nextLive = false;
+            } catch (e) {}
+        }
+    };
+    function startLive() {
+        const every = (fn, ms) => { fn(); setInterval(fn, ms); };
+        every(() => fetchWeather(), 10 * 60e3); every(() => fetchP2000(), 60e3); every(() => fetchNews(), 10 * 60e3);
+        every(() => { fetchF1Standings(); fetchF1NextRace(); }, 6 * 3600e3);
+    }
     try { state.stroom.opslag = parseFloat(localStorage.getItem('led_opslag')) || 0.11; } catch (e) { state.stroom.opslag = 0.11; }
     state.stroom.hours = [];
 
     /* ---- Live stroomprijs (meerdere bronnen, NL, all-in incl. opslag + btw) ---- */
     Object.assign(state.stroom, { all: [], live: false, gunstig: [], duur: [], verdict: '', advice: '', source: '' });
     const pad2 = n => String(n).padStart(2, '0');
-    const fmtW = w => `${pad2(w.from.getHours())}-${pad2(w.to.getHours())}`;
+    const fmtW = w => (w.from.getDate() !== new Date().getDate() ? 'mrg ' : '') + `${pad2(w.from.getHours())}-${pad2(w.to.getHours())}`;
     const wins = (hours, pred) => { const out = []; let cur = null; hours.forEach(h => { if (!pred(h)) { cur = null; return; } const end = new Date(h.t.getTime() + 3600e3); if (cur && cur.to.getTime() === h.t.getTime()) cur.to = end; else { cur = { from: h.t, to: end }; out.push(cur); } }); return out; };
     const getJson = async u => { const r = await fetch(u); if (!r.ok) throw new Error('HTTP'); return r.json(); };
-    const prox = u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u);
+    const prox = u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u), cprox = u => 'https://corsproxy.io/?url=' + encodeURIComponent(u);
     function derive() {
         const S = state.stroom, now = Date.now(), hs = (S.all || []).filter(h => h.t.getTime() > now - 3600e3);
         if (hs.length < 4) { S.live = false; return; }
@@ -1686,7 +1768,7 @@
         const ez = `https://api.energyzero.nl/v1/energyprices?fromDate=${new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString()}&tillDate=${new Date(d.getFullYear(), d.getMonth(), d.getDate() + 2).toISOString()}&interval=4&usageType=1&inclBtw=true`;
         const fromEC = async u => { const j = await getJson(u), by = {}; j.unix_seconds.forEach((x, i) => { if (j.price[i] == null) return; const k = Math.floor(x / 3600); (by[k] = by[k] || []).push(j.price[i]); }); return Object.keys(by).map(k => ({ t: new Date(k * 3600e3), spot: by[k].reduce((a, b) => a + b, 0) / by[k].length / 1000 })); };
         const fromEZ = async u => (await getJson(u)).Prices.map(x => ({ t: new Date(x.readingDate), spot: x.price / 1.21 }));
-        const tries = [['Energy-Charts', () => fromEC(ec)], ['EnergyZero', () => fromEZ(ez)], ['EnergyZero via proxy', () => fromEZ(prox(ez))], ['Energy-Charts via proxy', () => fromEC(prox(ec))]];
+        const tries = [['Energy-Charts', () => fromEC(ec)], ['EnergyZero', () => fromEZ(ez)], ['EnergyZero via proxy', () => fromEZ(prox(ez))], ['Energy-Charts via proxy', () => fromEC(prox(ec))], ['EnergyZero via corsproxy', () => fromEZ(cprox(ez))], ['Energy-Charts via corsproxy', () => fromEC(cprox(ec))]];
         let name = '';
         for (const [n, fn] of tries) {
             try {
@@ -1695,26 +1777,43 @@
             } catch (e) {}
         }
         derive();
-        S.source = name ? 'Live: ' + name : 'Geen live prijs: alle bronnen mislukt';
+        S.source = name ? 'Live: ' + name : 'Geen live prijs: alle bronnen mislukt'; mark('stroom', !!name && S.live, name);
         if (st) st.textContent = S.source;
     }
 
-    /* ---- Live sport (TheSportsDB gratis testsleutel, Eredivisie) ---- */
+    /* ---- Live sport: ESPN (live scores, programma, stand), terugval TheSportsDB ---- */
+    state.sport.hasLive = false;
+    const abv = t => (t && (t.abbreviation || String(t.shortDisplayName || t.displayName || '').slice(0, 3).toUpperCase())) || '???';
+    const ymd = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    async function sportESPN() {
+        const base = 'https://site.api.espn.com/apis', lg = 'soccer/ned.1';
+        const sb = await (await fetch(`${base}/site/v2/sports/${lg}/scoreboard?limit=100&dates=${ymd(new Date(Date.now() - 3 * 864e5))}-${ymd(new Date(Date.now() + 4 * 864e5))}`)).json();
+        if (!Array.isArray(sb.events)) throw new Error('geen events');
+        const evs = sb.events.map(e => { const c = (e.competitions || [])[0] || {}, h = (c.competitors || []).find(x => x.homeAway === 'home'), a = (c.competitors || []).find(x => x.homeAway === 'away'); if (!h || !a) return null; const k = new Date(e.date), st = (e.status && e.status.type && e.status.type.state) || 'pre';
+            return { st, ts: k.getTime(), home: abv(h.team), away: abv(a.team), score: st === 'pre' ? '-' : `${h.score}-${a.score}`, status: st === 'in' ? ((e.status.displayClock || (e.status.type && e.status.type.shortDetail) || 'LIVE') + '') : st === 'post' ? 'EINDE' : (k.toDateString() === new Date().toDateString() ? hhmm(k) : `${String(k.getDate()).padStart(2, '0')}-${String(k.getMonth() + 1).padStart(2, '0')}`), comp: 'ERE' }; }).filter(Boolean);
+        const lv = evs.filter(x => x.st === 'in'), up = evs.filter(x => x.st === 'pre').sort((a, b) => a.ts - b.ts), fin = evs.filter(x => x.st === 'post').sort((a, b) => b.ts - a.ts);
+        state.sport.matches = lv.concat(fin.slice(0, 2), up.slice(0, 2)).slice(0, 4); state.sport.hasLive = lv.length > 0;
+        try { const j = await (await fetch(`${base}/v2/sports/${lg}/standings`)).json(), en = (((j.children || [])[0] || {}).standings || {}).entries || [];
+            if (en.length) state.sport.table = en.map(e => { const g = n => ((e.stats || []).find(x => x.name === n) || {}).value; return { pos: g('rank') || 0, team: abv(e.team), p: g('gamesPlayed') || 0, pts: g('points') || 0 }; }).sort((a, b) => a.pos - b.pos).slice(0, 5); } catch (e) {}
+        return 'ESPN';
+    }
+    async function sportDB() {
+        const y = new Date().getFullYear(), season = new Date().getMonth() >= 6 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
+        const [ev, tb] = await Promise.all([fetch('https://www.thesportsdb.com/api/v1/json/3/eventspastleague.php?id=4337').then(r => r.json()), fetch(`https://www.thesportsdb.com/api/v1/json/3/lookuptable.php?l=4337&s=${season}`).then(r => r.json())]);
+        const evs = (ev.events || []).filter(e => e.intHomeScore != null && e.intAwayScore != null).sort((a, b) => String(b.dateEvent).localeCompare(String(a.dateEvent))).slice(0, 4);
+        const rows = (tb.table || []).sort((a, b) => a.intRank - b.intRank).slice(0, 5);
+        if (!evs.length && !rows.length) throw new Error('leeg');
+        state.sport.matches = evs.map(e => ({ comp: 'ERE', st: 'post', home: abbr(e.strHomeTeam), away: abbr(e.strAwayTeam), score: `${e.intHomeScore}-${e.intAwayScore}`, status: 'EINDE' })); state.sport.hasLive = false;
+        if (rows.length) state.sport.table = rows.map(t => ({ pos: +t.intRank, team: abbr(t.strTeam), p: +t.intPlayed, pts: +t.intPoints }));
+        return 'TheSportsDB';
+    }
     const abbr = n => String(n).replace(/^(FC|SC|SV|AFC|NEC) /i, '').trim().slice(0, 3).toUpperCase();
     async function fetchSport() {
-        try {
-            const y = new Date().getFullYear(), season = new Date().getMonth() >= 6 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
-            const [ev, tb] = await Promise.all([
-                fetch('https://www.thesportsdb.com/api/v1/json/3/eventspastleague.php?id=4337').then(r => r.json()),
-                fetch(`https://www.thesportsdb.com/api/v1/json/3/lookuptable.php?l=4337&s=${season}`).then(r => r.json())
-            ]);
-            const evs = (ev.events || []).filter(e => e.intHomeScore != null && e.intAwayScore != null)
-                .sort((a, b) => String(b.dateEvent).localeCompare(String(a.dateEvent))).slice(0, 4);
-            if (evs.length) state.sport.matches = evs.map(e => ({ comp: 'ERE', home: abbr(e.strHomeTeam), away: abbr(e.strAwayTeam), score: `${e.intHomeScore}-${e.intAwayScore}`, status: 'EINDE' }));
-            const rows = (tb.table || []).sort((a, b) => a.intRank - b.intRank).slice(0, 5);
-            if (rows.length) state.sport.table = rows.map(t => ({ pos: +t.intRank, team: abbr(t.strTeam), p: +t.intPlayed, pts: +t.intPoints }));
-        } catch (e) {}
+        let src = '';
+        for (const f of [sportESPN, sportDB]) { try { src = await f(); break; } catch (e) {} }
+        mark('sport', !!src, src);
     }
+    function schedSport() { fetchSport().then(() => setTimeout(schedSport, state.sport.hasLive ? 45000 : 300000)); }
 
     /* ---- Live regen komende 2 uur (Buienradar) ---- */
     async function fetchRain() {
@@ -1750,35 +1849,30 @@
     /* ---- Google-weergave ---- */
     const fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap'; document.head.appendChild(fl);
     const css = document.createElement('style');
-    css.textContent = `:root{--g-bg:#131314;--g-card:#1e1f20;--g-hi:#2b2d30;--g-tx:#e3e3e3;--g-sub:#a8abaf;--g-line:#3a3c3f}
+    css.textContent = `:root{--g-bg:#131314;--g-card:#1e1f20;--g-hi:#2d2f31;--g-tx:#e8eaed;--g-sub:#b4b8bc;--g-line:#3a3c3f}
 body.g-light{--g-bg:#f0f4f9;--g-card:#fff;--g-hi:#e3e9f1;--g-tx:#1f1f1f;--g-sub:#5f6368;--g-line:#dde3ea}
 body.kiosk-active #enclosureContainer{max-width:min(97vw,calc(2 * (100vh - 130px)))!important}
 body.mode-google{overflow:hidden;background:var(--g-bg)}body.mode-google #enclosureContainer,body.mode-google #kioskFloatingControls{display:none!important}
-#gView{display:none;font-family:'Outfit','Inter',system-ui,sans-serif;color:var(--g-tx);-webkit-user-select:none;user-select:none}
-body.mode-google #gView{display:flex;flex-direction:column;position:fixed;inset:0;z-index:40;height:100vh;height:100dvh;box-sizing:border-box;background:var(--g-bg);gap:1.8vmin;padding:max(2.4vmin,env(safe-area-inset-top)) max(3.2vmin,env(safe-area-inset-right)) max(2.4vmin,env(safe-area-inset-bottom)) max(3.2vmin,env(safe-area-inset-left))}
-.gh{display:flex;justify-content:space-between;align-items:center;flex:none}.gh small{color:var(--g-sub);font-size:clamp(.8rem,2.2vmin,1.3rem);display:block}.gh b{font-size:clamp(1.3rem,4.2vmin,2.6rem);font-weight:500}.gclock{font-size:clamp(2.2rem,9vmin,5.5rem);font-weight:300;line-height:1;letter-spacing:-.03em}
-.gchips{display:flex;gap:1vmin;flex:none;overflow:hidden}.gchip{border:1px solid var(--g-line);background:transparent;color:var(--g-tx);padding:.45em 1.1em;border-radius:999px;font:500 clamp(.8rem,2.2vmin,1.2rem) 'Outfit',system-ui,sans-serif;white-space:nowrap;cursor:pointer}.gchip.on{background:var(--g-hi);border-color:transparent}.gchip.ic{margin-left:auto}.gchip.ic~.gchip.ic{margin-left:0}
-.ggrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));grid-template-rows:repeat(var(--rows,1),minmax(0,1fr));gap:1.6vmin}
-.gc{--c:#8ab4f8;container-type:size;background:color-mix(in srgb,var(--c) 13%,var(--g-card));border-radius:clamp(16px,4vmin,32px);padding:2.4vmin 2.8vmin;display:flex;flex-direction:column;gap:.6vmin;overflow:hidden;min-height:0;box-sizing:border-box;cursor:pointer}
-.gct{display:flex;align-items:center;gap:.5em;color:var(--g-sub);font-size:1rem;font-size:clamp(.75rem,min(6cqh,4cqw),1.3rem)}.gct i{font-style:normal;font-size:1.3em}
-.gh1{font-size:3rem;font-size:clamp(1.8rem,min(26cqh,16cqw),8rem);font-weight:500;color:var(--c);line-height:1.02;letter-spacing:-.02em}.gh1.sm{font-size:1.2rem;font-size:clamp(1rem,min(9cqh,5.5cqw),2.2rem);line-height:1.25;letter-spacing:0;color:var(--g-tx);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.gs{color:var(--g-sub);font-size:1rem;font-size:clamp(.75rem,min(7cqh,4.4cqw),1.5rem)}
-.gr{display:flex;justify-content:space-between;gap:.75em;flex:none;padding:.35em 0;border-top:1px solid color-mix(in srgb,var(--c) 20%,var(--g-line));font-size:.95rem;font-size:clamp(.7rem,min(6cqh,3.8cqw),1.2rem)}.gr span:first-child{color:var(--g-sub);white-space:nowrap}.gr span:last-child{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gb{display:flex;align-items:flex-end;gap:3px;height:20%;min-height:28px;flex:none;margin:.3em 0}.gb i{flex:1;border-radius:4px;min-height:3px}
-.gtop{display:flex;justify-content:space-between;align-items:center;gap:1em}.gring{--p:50;width:min(30cqh,24cqw,110px);aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--g-line) 0);display:grid;place-items:center;flex:none}.gring span{width:78%;height:78%;border-radius:50%;background:var(--g-card);display:grid;place-items:center;font-size:clamp(1rem,min(10cqh,7cqw),2rem);font-weight:500}
-.gp{display:inline-flex;align-items:center;gap:.45em;padding:.3em .8em;border-radius:999px;background:var(--g-hi);font-size:clamp(.7rem,min(6cqh,3.8cqw),1.2rem)}.gp i{width:.6em;height:.6em;border-radius:50%}.gpw{display:flex;flex-wrap:wrap;gap:.5em;overflow:hidden;flex:none}
-.gbar{height:.6vmin;border-radius:9px;background:var(--g-line);flex:none;overflow:hidden}.gbar i{display:block;height:100%;width:0;background:var(--g-tx);opacity:.45;transition:width 1s linear}`;
+#gView{display:none;font-family:'Outfit','Inter',system-ui,sans-serif;color:var(--g-tx);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+body.mode-google #gView{display:flex;flex-direction:column;position:fixed;top:0;right:0;bottom:0;left:0;z-index:40;height:100vh;height:100dvh;box-sizing:border-box;background:var(--g-bg);gap:1.4vmin;padding:max(2.2vmin,env(safe-area-inset-top)) max(3vmin,env(safe-area-inset-right)) max(2.2vmin,env(safe-area-inset-bottom)) max(3vmin,env(safe-area-inset-left))}
+.gh{display:flex;justify-content:space-between;align-items:center;gap:2vmin;flex:none}.gh small{display:block;color:var(--g-sub);font-size:2.6vmin}.gh b{display:block;font-size:5vmin;font-weight:500;line-height:1.15}.gclock{font-size:11vmin;font-weight:300;line-height:1;letter-spacing:-.03em}
+.gchips{display:flex;flex-wrap:wrap;gap:1vmin;flex:none}.gchips:empty{display:none}
+.gchip{min-height:44px;padding:0 1.15em;border:1px solid var(--g-line);background:transparent;color:var(--g-tx);border-radius:999px;font:500 2.6vmin 'Outfit',system-ui,sans-serif;white-space:nowrap;cursor:pointer}.gchip.on{background:var(--g-hi);border-color:transparent}.gchip.sm{min-height:38px;font-size:2.2vmin;padding:0 1em}.gchip.ic{margin-left:auto}.gchip.ic~.gchip.ic{margin-left:0}
+.ggrid{flex:1;min-height:0;display:grid;grid-template-columns:var(--tc,repeat(var(--cols,3),minmax(0,1fr)));grid-template-rows:repeat(var(--rows,1),minmax(0,1fr));gap:1.4vmin}
+.gc{--k:1;--c:#8ab4f8;container-type:size;background:var(--g-card);background:color-mix(in srgb,var(--c) 14%,var(--g-card));border-radius:clamp(16px,3.4vmin,30px);padding:2vmin 2.4vmin;display:flex;flex-direction:column;gap:.9vmin;overflow:hidden;min-height:0;box-sizing:border-box;cursor:pointer}.gc.dense{--k:.7}
+.gct{display:flex;align-items:center;gap:.5em;flex:none;color:var(--g-sub);font-size:calc(2.7vmin*var(--k));font-size:clamp(calc(2.7vmin*var(--k)),min(6.5cqh,4.2cqw),calc(4.2vmin*var(--k)))}.gct i{font-style:normal;font-size:1.25em}
+.gh1{flex:none;font-weight:500;color:var(--c);line-height:1.02;letter-spacing:-.02em;font-size:calc(11vmin*var(--k));font-size:clamp(calc(11vmin*var(--k)),min(34cqh,21cqw),calc(24vmin*var(--k)))}
+.gs{flex:none;color:var(--g-sub);font-size:calc(3.2vmin*var(--k));font-size:clamp(calc(3.2vmin*var(--k)),min(9cqh,5.4cqw),calc(4.8vmin*var(--k)))}
+.gb{display:flex;align-items:flex-end;gap:3px;height:22%;min-height:3.5vmin;flex:none;margin:.2em 0}.gb i{flex:1;border-radius:4px;min-height:3px}.gc.dense .gb{display:none}
+.grows{flex:1;min-height:0;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.gr{flex:none;display:flex;justify-content:space-between;gap:1em;padding:.4em 0;border-top:1px solid var(--g-line);font-size:calc(3.3vmin*var(--k));font-size:clamp(calc(3.3vmin*var(--k)),min(8cqh,5cqw),calc(4.8vmin*var(--k)))}
+.gr span:first-child{color:var(--g-sub);white-space:nowrap}.gr span:last-child{min-width:0;text-align:right;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gn{flex:none;border-top:1px solid var(--g-line);padding:.45em 0;line-height:1.25;font-size:calc(3.6vmin*var(--k));font-size:clamp(calc(3.6vmin*var(--k)),min(8.5cqh,5cqw),calc(5.6vmin*var(--k)))}.gn span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.gr.stack{flex-direction:column;gap:.1em}.gr.stack span:last-child{text-align:left}
+.gtop{display:flex;justify-content:space-between;align-items:center;gap:1em;flex:none}.gring{--p:50;width:calc(11vmin*var(--k));width:clamp(calc(9vmin*var(--k)),min(36cqh,28cqw),calc(18vmin*var(--k)));aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--g-line) 0);display:grid;place-items:center;flex:none}.gring span{width:78%;height:78%;border-radius:50%;background:var(--g-card);display:grid;place-items:center;font-weight:500;font-size:calc(3.8vmin*var(--k))}
+.gfoot{display:flex;flex-wrap:wrap;gap:0 2.4vmin;flex:none;color:var(--g-sub);font-size:clamp(.8rem,1.9vmin,1.1rem)}.gfoot b{display:inline-block;width:1.2vmin;height:1.2vmin;min-width:8px;min-height:8px;border-radius:50%;margin-right:.7vmin;background:#f28b82}.gfoot b.ok{background:#81c995}.gbar{height:.7vmin;border-radius:9px;background:var(--g-line);flex:none;overflow:hidden}.gbar i{display:block;height:100%;width:0;background:var(--g-tx);opacity:.45;transition:width 1s linear}`;
     document.head.appendChild(css);
-    const css2 = document.createElement('style');
-    css2.textContent = `.gh small{font-size:clamp(1rem,2.8vmin,1.9rem)}.gh b{font-size:clamp(1.6rem,5.4vmin,3.6rem)}.gclock{font-size:clamp(3rem,12vmin,8.5rem)}
-.gchip{font-size:clamp(1rem,2.8vmin,1.7rem)}.gct{font-size:clamp(.95rem,min(7.5cqh,5cqw),2.1rem)}
-.gh1{font-size:clamp(2.2rem,min(34cqh,21cqw),13rem)}.gh1.sm{font-size:clamp(1.3rem,min(12cqh,7cqw),3.4rem);-webkit-line-clamp:5}
-.gs{font-size:clamp(.95rem,min(9.5cqh,5.6cqw),2.3rem)}.gr,.gp{font-size:clamp(.9rem,min(8.5cqh,4.8cqw),2rem)}
-.gring{width:min(38cqh,30cqw,160px)}.gring span{font-size:clamp(1.2rem,min(12cqh,9cqw),2.6rem)}.gb{min-height:36px}
-.gnews{position:relative;flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:.55em}.gn{font-size:clamp(1rem,min(8cqh,4.8cqw),2.1rem);line-height:1.25;border-top:1px solid color-mix(in srgb,var(--c) 20%,var(--g-line));padding-top:.45em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}`;
-    document.head.appendChild(css2);
     const gv = document.createElement('div'); gv.id = 'gView'; $('enclosureContainer').after(gv);
-    gv.innerHTML = '<div class="gh" id="g_h"></div><div class="gchips" id="g_c"></div><div class="ggrid" id="g_g"></div><div class="gbar"><i id="g_p"></i></div>';
+    gv.innerHTML = '<div class="gh" id="g_h"></div><div class="gchips" id="g_c"></div><div class="gchips" id="g_s"></div><div class="ggrid" id="g_g"></div><div class="gfoot" id="g_f"></div><div class="gbar"><i id="g_p"></i></div>';
     const put = (id, h) => { const e = $(id); if (e._h !== h) { e.innerHTML = h; e._h = h; } };
 
     const score = () => { const w = state.weather, t = w.tempC; let s = 9; if (t < 4) s -= 1.8; else if (t < 10) s -= .6; else if (t > 26) s -= 1.2; s -= (w.precipProb / 100) * 3.5; if (w.windKmh > 35) s -= 2.2; else if (w.windKmh > 22) s -= 1; return Math.max(1, Math.min(10, s)); };
@@ -1794,67 +1888,83 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;inset:
             case 'stroom': {
                 if (!S.live) return { t: 'Stroomprijs', h: 'Geen live prijs', hs: true, s: S.source || 'Bron niet bereikbaar', c: G.r, r: [] };
                 const vc = S.verdict === 'GUNSTIG' ? G.g : S.verdict === 'DUUR' ? G.r : G.y;
-                return { t: 'Stroomprijs • live', h: eur(S.priceKwh), s: `${S.verdict.toLowerCase()} • per kWh`, c: vc, bars: S.hours.map(h => [h.p, h.p <= S.lo ? G.g : h.p >= S.hi ? G.r : G.y]), r: [['Gunstig', S.gunstig.length ? S.gunstig.map(w => fmtW(w) + 'u').join(' · ') : '-'], ['Duur', S.duur.length ? S.duur.map(w => fmtW(w) + 'u').join(' · ') : '-'], ['Advies', S.advice]] };
+                return { t: 'Stroomprijs • live', h: eur(S.priceKwh), s: `${S.verdict.toLowerCase()} • per kWh`, c: vc, bars: S.hours.map(h => [h.p, h.p <= S.lo ? G.g : h.p >= S.hi ? G.r : G.y]), r: [['Advies', S.advice], ['Gunstig', S.gunstig.length ? S.gunstig.map(w => fmtW(w) + 'u').join(' · ') : '-'], ['Duur', S.duur.length ? S.duur.map(w => fmtW(w) + 'u').join(' · ') : '-']] };
             }
-            case 'p2000': { const i = state.p2000.items; return { t: 'P2000', h: i[0] ? i[0].type : '-', s: i[0] ? `${i[0].area} • ${i[0].ageMin} min geleden` : 'Geen meldingen', c: G.r, r: i.slice(0, 5).map(x => [`${x.type} • ${x.ageMin}m`, x.text.slice(0, 40)]) }; }
+            case 'p2000': { const i = state.p2000.items; return { t: 'P2000', h: i[0] ? i[0].type : '-', s: i[0] ? `${i[0].area} • ${i[0].ageMin} min geleden` : 'Geen meldingen', c: G.r, r: i.slice(0, 5).map(x => [`${x.type} • ${x.ageMin}m`, x.text]) }; }
             case 'news': { const n = state.news.items, it = n[state.news.idx % Math.max(1, n.length)] || { src: '', title: '-' }; return { t: `Nieuws • ${it.src}`, h: it.title, hs: true, s: `${(state.news.idx % Math.max(1, n.length)) + 1} / ${n.length}`, c: G.b, r: n.slice(0, 5).map(x => [x.src, x.title.slice(0, 48)]) }; }
-            case 'sport': return { t: 'Eredivisie • uitslagen', h: state.sport.matches[0] ? state.sport.matches[0].score : '-', s: state.sport.matches[0] ? `${state.sport.matches[0].home} - ${state.sport.matches[0].away}` : '', c: G.g, r: state.sport.matches.map(m => [`${m.home} - ${m.away}`, m.score]) };
+            case 'sport': { const ms = state.sport.matches, m0 = ms.find(x => x.st === 'in') || ms.find(x => x.st === 'post') || ms[0], lv = ms.some(x => x.st === 'in');
+                return { t: lv ? 'Eredivisie • LIVE' : 'Eredivisie • wedstrijden', h: m0 ? (m0.st === 'pre' ? m0.status : m0.score) : '-', s: m0 ? `${m0.home} - ${m0.away}${m0.st === 'in' ? ' • ' + m0.status : ''}` : 'Geen wedstrijden deze week', c: lv ? G.r : G.g, r: ms.map(x => [`${x.home} - ${x.away}`, `${x.score} ${x.status}`]) }; }
             case 'table': return { t: 'Eredivisie • stand', h: state.sport.table[0] ? state.sport.table[0].team : '-', s: 'koploper', c: G.g, r: state.sport.table.map(x => [`${x.pos}. ${x.team}`, `${x.pts} pt • ${x.p} gesp.`]) };
-            case 'f1': return { t: 'Formule 1', h: `${Math.max(0, daysUntil(state.f1.nextRaceDate))} d`, s: `tot ${state.f1.nextRaceName}`, c: G.r, r: state.f1.drivers.slice(0, 5).map(d => [`${d.pos}. ${d.code}`, `${d.pts} pt`]) };
+            case 'f1': return { t: 'Formule 1', h: state.f1.nextLive ? `${Math.max(0, daysUntil(state.f1.nextRaceDate))} d` : '–', s: state.f1.nextLive ? `tot ${state.f1.nextRaceName}` : 'Kalender nog niet bekend', c: G.r, r: state.f1.drivers.slice(0, 5).map(d => [`${d.pos}. ${d.code}`, `${d.pts} pt`]) };
             case 'countdown': { const it = state.countdownText.split('\n').map(l => l.split(';')).map(([n, d]) => ({ n: (n || '').trim(), d: daysUntil(new Date((d || '').trim() + 'T00:00:00')) })).filter(x => x.n && x.d >= 0).sort((a, b) => a.d - b.d); return { t: 'Countdown', h: it[0] ? `${it[0].d}`: '-', s: it[0] ? `dagen tot ${it[0].n.toLowerCase()}` : '', c: G.y, r: it.slice(0, 5).map(x => [x.n, dag(x.d)]) }; }
             default: return { t: 'Apeldoorn', h: hhmm(now), s: now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }), c: G.y, r: [['Weer', `${Math.round(w.tempC)}° • ${wl}`], ['Zon op / onder', `${w.sunrise} / ${w.sunset}`], ['Wind', `${w.windKmh} km/u`]] };
         }
     }
-    const ICON = { clock: '🕒', weather: '🌤️', rain: '🌧️', wandel: '🥾', afval: '🗑️', stroom: '⚡', p2000: '🚨', news: '📰', sport: '⚽', table: '🏆', f1: '🏎️', countdown: '⏳' };
+    const ICON = { clock: '🕒', weather: '🌤️', rain: '🌧️', wandel: '🥾', stroom: '⚡', p2000: '🚨', news: '📰', sport: '⚽', table: '🏆', f1: '🏎️', countdown: '⏳' };
+    const GLBL = { weather: 'Weer', rain: 'Regen', wandel: 'Wandelen', stroom: 'Stroom', countdown: 'Countdown', sport: 'Uitslagen', table: 'Stand', f1: 'F1', news: 'Nieuws', p2000: 'P2000' };
+    const GALL = ['weather', 'rain', 'wandel', 'stroom', 'countdown', 'sport', 'table', 'f1', 'news', 'p2000'];
     const wIcon = c => c === 0 ? '☀️' : c <= 3 ? '⛅' : c <= 48 ? '🌫️' : c <= 67 ? '🌧️' : c <= 77 ? '🌨️' : c <= 82 ? '🌦️' : '⛈️';
-    const typeCol = t => /GFT/.test(t) ? '#81c995' : /PMD/.test(t) ? '#fdd663' : /PAPIER/.test(t) ? '#8ab4f8' : '#bdc1c6';
-    const GPAGES = [{ l: 'Thuis', v: ['weather', 'stroom', 'countdown'] }, { l: 'Sport', v: ['sport', 'table', 'f1'] }, { l: 'Weer & nieuws', v: ['rain', 'wandel', 'news', 'p2000'] }];
-    let gPage = 0, gLast = performance.now(), gFocus = null, gFocusAt = 0;
+    const GPAGES = [{ l: 'Thuis', v: ['weather', 'stroom', 'countdown'] }, { l: 'Sport', v: ['sport', 'table', 'f1'] }, { l: 'Weer', v: ['rain', 'wandel'] }, { l: 'Nieuws', v: ['news', 'p2000'], tc: '2fr 1fr' }];
+    let gMode = 'cat', gBack = 'cat', gPage = 0, gLast = performance.now(), gFocus = null, gFocusAt = 0, gTap = false, gShow = false;
     const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-    function card(v, nRows, span) {
+    function card(v, dense, span) {
+        if (!isLive(v)) { const k = VSRC[v], p = isPending(v); return `<div class="gc${dense ? ' dense' : ''}" data-v="${v}" style="--c:#f28b82;grid-column:span ${span}"><div class="gct"><i>${ICON[v] || ''}</i>${GLBL[v] || v}</div><div class="gh1">${p ? '…' : '⚠'}</div><div class="gs">${p ? 'Laden…' : 'Geen live data'}</div><div class="grows"><div class="gr"><span>Bron</span><span>${SRC[k][0]}</span></div><div class="gr"><span>Laatst live</span><span>${LV[k].t ? hhmm(new Date(LV[k].t)) : 'nog niet'}</span></div></div></div>`; }
+        const m = model(v), mx = m.bars ? Math.max(...m.bars.map(b => b[0]), 1) : 1, ic = v === 'weather' ? wIcon(state.weather.weatherCode) : ICON[v] || '';
+        if (dense && v === 'stroom' && state.stroom.live) m.s = state.stroom.advice;
+        let title = m.t, body;
         if (v === 'news') {
-            const it = state.news.items || [];
-            return `<div class="gc" data-v="news" style="--c:#8ab4f8;grid-column:span ${span}"><div class="gct"><i>📰</i>Headlines • ${esc(it[0] ? it[0].src : 'NOS')}</div><div class="gnews">${it.slice(0, 8).map(x => `<div class="gn">${esc(x.title)}</div>`).join('')}</div></div>`;
+            const it = state.news.items || []; title = 'Headlines • ' + (it[0] ? esc(it[0].src) : 'NOS');
+            body = `<div class="grows">${it.slice(0, 10).map(x => `<div class="gn"><span>${esc(x.title)}</span></div>`).join('')}</div>`;
+        } else {
+            const hero = `<div class="gh1">${m.h}</div>`;
+            const top = m.ring ? `<div class="gtop"><div>${hero}<div class="gs">${m.s}</div></div><div class="gring" style="--p:${m.ring}"><span>/10</span></div></div>` : `${hero}<div class="gs">${m.s}</div>`;
+            const bars = m.bars ? `<div class="gb">${m.bars.map(b => `<i style="height:${Math.max(4, Math.round(Math.max(0, b[0]) / mx * 100))}%;background:${b[1]}"></i>`).join('')}</div>` : '';
+            body = `${top}${bars}<div class="grows">${(m.r || []).map(r => `<div class="gr${String(r[0]).length + String(r[1]).length > (dense ? 16 : 24) ? ' stack' : ''}"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div>`;
         }
-        const m = model(v), mx = m.bars ? Math.max(...m.bars.map(b => b[0]), 1) : 1;
-        const rows = (m.r || []).slice(0, m.bars && nRows < 8 ? nRows - 1 : nRows).map(r => `<div class="gr"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
-        const pills = v === 'afval' ? `<div class="gpw">${getAfvalDisplayItems().slice(0, nRows).map(i => `<span class="gp"><i style="background:${typeCol(i.type)}"></i>${i.type} · ${dag(i.days)}</span>`).join('')}</div>` : '';
-        const bars = m.bars ? `<div class="gb">${m.bars.map(b => `<i style="height:${Math.max(4, Math.round(Math.max(0, b[0]) / mx * 100))}%;background:${b[1]}"></i>`).join('')}</div>` : '';
-        const hero = `<div class="gh1${m.hs ? ' sm' : ''}">${m.h}</div>`;
-        const top = m.ring ? `<div class="gtop"><div>${hero}<div class="gs">${m.s}</div></div><div class="gring" style="--p:${m.ring}"><span>${m.h}</span></div></div>` : `${hero}<div class="gs">${m.s}</div>`;
-        return `<div class="gc" data-v="${v}" style="--c:${m.c};grid-column:span ${span}"><div class="gct"><i>${v === 'weather' ? wIcon(state.weather.weatherCode) : ICON[v] || ''}</i>${m.t}</div>${top}${bars}${pills}${rows}</div>`;
+        return `<div class="gc${dense ? ' dense' : ''}" data-v="${v}" style="--c:${m.c || '#8ab4f8'};grid-column:span ${span}"><div class="gct"><i>${ic}</i>${title}</div>${body}</div>`;
     }
+    function fit() { document.querySelectorAll('#g_g .grows').forEach(c => { const k = [...c.children]; k.forEach(x => { x.style.display = ''; }); k.forEach(x => { if (x.offsetTop + x.offsetHeight > c.clientHeight + 1) x.style.display = 'none'; }); }); }
     function renderG() {
         if (!document.body.classList.contains('mode-google')) return;
         const now = new Date(), hr = now.getHours(), w = state.weather, t = performance.now(), sec = state.cycleIntervalSec || 20;
-        if (gFocus && t - gFocusAt > 45000) gFocus = null;
-        if (state.autoCycle && !gFocus && t - gLast >= sec * 1000) { gPage = (gPage + 1) % GPAGES.length; gLast = t; }
+        if (gMode === 'one' && gTap && t - gFocusAt > 45000) { gMode = gBack; gTap = false; }
+        if (state.autoCycle && gMode === 'cat' && t - gLast >= sec * 1000) { gPage = (gPage + 1) % GPAGES.length; gLast = t; }
         const greet = hr < 6 ? 'Goedenacht' : hr < 12 ? 'Goedemorgen' : hr < 18 ? 'Goedemiddag' : 'Goedenavond';
-        put('g_h', `<div><small>${now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })} · ${wIcon(w.weatherCode)} ${Math.round(w.tempC)}° ${state.location.name.split(' ')[0]}</small><b>${greet}</b></div><div class="gclock">${hhmm(now)}</div>`);
-        put('g_c', GPAGES.map((p, i) => `<button class="gchip${!gFocus && i === gPage ? ' on' : ''}" data-g="${i}">${p.l}</button>`).join('') + (gFocus ? '<button class="gchip on" data-a="back">← Terug</button>' : '') + `<button class="gchip ic" data-a="pause">${state.autoCycle ? '⏸' : '▶'}</button><button class="gchip" data-a="theme">${document.body.classList.contains('g-light') ? '🌙' : '☀'}</button><button class="gchip" data-a="fs">⛶</button><button class="gchip" data-a="mode">◐</button>`);
-        const vs = gFocus ? [gFocus] : GPAGES[gPage].v, n = vs.length, land = innerWidth >= innerHeight * 1.1;
-        const cols = n === 1 ? 1 : land ? (n <= 3 ? n : Math.ceil(n / 2)) : (n <= 2 ? 1 : 2), g = $('g_g');
-        g.style.setProperty('--cols', cols); g.style.setProperty('--rows', Math.ceil(n / cols));
-        put('g_g', vs.map((v, i) => card(v, gFocus ? 8 : (n > 3 ? 2 : 3), i === n - 1 && n % cols ? cols - (n % cols) + 1 : 1)).join(''));
-        document.querySelectorAll('#g_g .gnews').forEach(c => { [...c.children].forEach(ch => { ch.style.display = ''; }); [...c.children].forEach(ch => { if (ch.offsetTop + ch.offsetHeight > c.clientHeight + 1) ch.style.display = 'none'; }); });
-        $('g_p').style.width = (state.autoCycle && !gFocus ? Math.min(100, (t - gLast) / (sec * 10)) : 0) + '%';
+        put('g_h', `<div><small>${now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })} · ${isLive('weather') ? wIcon(w.weatherCode) + ' ' + Math.round(w.tempC) + '° ' : ''}${state.location.name.split(' ')[0]}</small><b>${greet}</b></div><div class="gclock">${hhmm(now)}</div>`);
+        put('g_c', GPAGES.map((p, i) => `<button class="gchip${gMode === 'cat' && i === gPage ? ' on' : ''}" data-g="${i}">${p.l}</button>`).join('') + `<button class="gchip${gMode === 'all' ? ' on' : ''}" data-a="all">Alles</button><button class="gchip${gShow || gMode === 'one' ? ' on' : ''}" data-a="screens">Schermen ▾</button>` + (gMode === 'one' ? '<button class="gchip on" data-a="back">← Terug</button>' : '') + `<button class="gchip ic" data-a="pause">${state.autoCycle ? '⏸' : '▶'}</button><button class="gchip" data-a="theme">${document.body.classList.contains('g-light') ? '🌙' : '☀'}</button><button class="gchip" data-a="fs">⛶</button><button class="gchip" data-a="mode">◐</button>`);
+        put('g_s', gShow ? GALL.map(v => `<button class="gchip sm${gMode === 'one' && gFocus === v ? ' on' : ''}" data-s="${v}">${ICON[v]} ${GLBL[v]}</button>`).join('') : '');
+        const land = innerWidth >= innerHeight * 1.1; let vs, cols, tc = '';
+        if (gMode === 'one') { vs = [gFocus || 'weather']; cols = 1; }
+        else if (gMode === 'all') { vs = GALL; cols = land ? 5 : 2; }
+        else { const pg = GPAGES[gPage]; vs = pg.v; cols = vs.length === 1 ? 1 : land ? (vs.length <= 3 ? vs.length : Math.ceil(vs.length / 2)) : (vs.length <= 2 ? 1 : 2); if (land && pg.tc) tc = pg.tc; }
+        const n = vs.length, g = $('g_g');
+        g.style.setProperty('--cols', cols); g.style.setProperty('--rows', Math.ceil(n / cols)); g.style.setProperty('--tc', tc);
+        put('g_g', vs.map((v, i) => card(v, gMode === 'all', i === n - 1 && n % cols ? cols - (n % cols) + 1 : 1)).join(''));
+        fit();
+        put('g_f', Object.keys(SRC).map(k => { const ok = k === 'stroom' ? isLive('stroom') : fresh(k); return `<span><b class="${ok ? 'ok' : ''}"></b>${SRC[k][0]} ${LV[k].t ? hhmm(new Date(LV[k].t)) : (LV[k].tried ? 'offline' : '…')}</span>`; }).join(''));
+        $('g_p').style.width = (state.autoCycle && gMode === 'cat' ? Math.min(100, (t - gLast) / (sec * 10)) : 0) + '%';
     }
     gv.onclick = e => {
-        const b = e.target.closest('[data-g],[data-a],[data-v]'); if (!b) return;
-        if (b.dataset.g !== undefined) { gPage = +b.dataset.g; gFocus = null; gLast = performance.now(); }
-        else if (b.dataset.a === 'pause') { state.autoCycle = !state.autoCycle; gLast = performance.now(); }
-        else if (b.dataset.a === 'theme') { document.body.classList.toggle('g-light'); try { localStorage.setItem('led_g_theme', document.body.classList.contains('g-light') ? 'light' : 'dark'); } catch (e) {} }
-        else if (b.dataset.a === 'fs') fsToggle();
-        else if (b.dataset.a === 'mode') toggle();
-        else if (b.dataset.a === 'back') gFocus = null;
-        else if (b.dataset.v) { gFocus = gFocus ? null : b.dataset.v; gFocusAt = performance.now(); }
+        const b = e.target.closest('[data-g],[data-a],[data-v],[data-s]'); if (!b) return;
+        const d = b.dataset, t = performance.now();
+        if (d.g !== undefined) { gMode = 'cat'; gPage = +d.g; gLast = t; }
+        else if (d.s) { gMode = 'one'; gFocus = d.s; gBack = 'cat'; gTap = false; gShow = false; }
+        else if (d.a === 'all') gMode = 'all';
+        else if (d.a === 'screens') gShow = !gShow;
+        else if (d.a === 'back') { gMode = 'cat'; gLast = t; }
+        else if (d.a === 'pause') { state.autoCycle = !state.autoCycle; gLast = t; }
+        else if (d.a === 'theme') { document.body.classList.toggle('g-light'); try { localStorage.setItem('led_g_theme', document.body.classList.contains('g-light') ? 'light' : 'dark'); } catch (x) {} }
+        else if (d.a === 'fs') fsToggle();
+        else if (d.a === 'mode') toggle();
+        else if (d.v) { if (gMode === 'one') { gMode = gBack; gTap = false; } else { gBack = gMode; gMode = 'one'; gFocus = d.v; gTap = true; gFocusAt = t; } }
         renderG();
     };
+    gv.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
     setInterval(renderG, 1000);
     window.addEventListener('resize', renderG);
 
     /* ---- Weergave-knop (header + TV-modus) ---- */
-    const setMode = g => { document.body.classList.toggle('mode-google', g); if (g) { state.autoCycle = true; gLast = performance.now(); } try { localStorage.setItem('led_view_mode', g ? 'google' : 'dot'); } catch (e) {} mb.textContent = g ? '◐ Dot matrix' : '◐ Google-stijl'; renderG(); setTimeout(resizeCanvas, 50); };
+    const setMode = g => { document.body.classList.toggle('mode-google', g); document.documentElement.style.overflow = g ? 'hidden' : ''; if (g) { state.autoCycle = true; gLast = performance.now(); } try { localStorage.setItem('led_view_mode', g ? 'google' : 'dot'); } catch (e) {} mb.textContent = g ? '◐ Dot matrix' : '◐ Google-stijl'; renderG(); setTimeout(resizeCanvas, 50); };
     const toggle = () => setMode(!document.body.classList.contains('mode-google'));
     const mb = document.createElement('button'); mb.className = 'px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer'; mb.onclick = toggle;
     const hd = $('topHeaderBar'); hd.insertBefore(mb, hd.children[1]);
@@ -1913,11 +2023,11 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;inset:
     awakeUi(false);
 
         window.addEventListener('load', () => {
-        acquire(); fetchStroom(); setInterval(derive, 60000);
+        acquire(); fetchStroom(); setInterval(derive, 60000); startLive();
         const acb = document.querySelector('.cycle-cb[value="afval"]'); if (acb && acb.checked) { acb.checked = false; acb.dispatchEvent(new Event('change')); }
         if (state.activeView === 'afval') state.activeView = 'clock';
-        if (state.news.source === 'apeldoorn') { state.news.source = 'nos'; const ns = $('newsSourceSelect'); if (ns) ns.value = 'nos'; fetchNews(); } fetchSport(); fetchRain();
-        setInterval(fetchStroom, 30 * 60 * 1000); setInterval(fetchSport, 10 * 60 * 1000); setInterval(fetchRain, 5 * 60 * 1000);
+        if (state.news.source === 'apeldoorn') { state.news.source = 'nos'; const ns = $('newsSourceSelect'); if (ns) ns.value = 'nos'; fetchNews(); } schedSport(); fetchRain();
+        setInterval(fetchStroom, 30 * 60 * 1000); setInterval(fetchRain, 5 * 60 * 1000);
     });
 })();
 
