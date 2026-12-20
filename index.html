@@ -93,14 +93,19 @@
         body.kiosk-active #topHeaderBar {
             display: none !important;
         }
+        body.kiosk-active { overflow: hidden; }
         body.kiosk-active #mainStage {
-            min-height: 100vh;
-            padding: 0.75rem;
+            max-width: none;
+            width: 100%;
+            height: 100dvh;
+            min-height: 0;
+            padding: 0.5rem;
             justify-content: center;
+            overflow: hidden;
         }
         body.kiosk-active #enclosureContainer {
-            max-width: 97vw;
-            width: 100%;
+            max-width: none;
+            width: min(97vw, calc(200dvh - 230px));
         }
         body.kiosk-active #kioskFloatingControls {
             display: flex !important;
@@ -1761,6 +1766,27 @@ body.mode-google #gView{display:block}body.mode-google.kiosk-active #gView{max-w
 .gp{display:inline-flex;align-items:center;gap:.45rem;padding:.4rem .85rem;border-radius:999px;background:var(--g-hi);font-size:.95rem}.gp i{width:10px;height:10px;border-radius:50%}
 .gc.big{min-height:68vh;cursor:default;padding:1.8rem}.big .gh1{font-size:clamp(4rem,14vw,9rem)}.big .gh1.sm{font-size:clamp(1.6rem,4vw,2.8rem)}.big .gb{height:150px}.big .gr{font-size:1.2rem;padding:.7rem 0}.big .gs{font-size:1.3rem}`;
     document.head.appendChild(css);
+    const css2 = document.createElement('style');
+    css2.textContent = `body.mode-google #mainStage{max-width:none}
+body.mode-google #gView{display:flex;flex-direction:column;max-width:none;height:calc(100dvh - var(--hdr,60px) - .5rem);padding:0 1rem .75rem;overflow:hidden}
+body.mode-google.kiosk-active #gView{height:100dvh;min-height:0;padding:1rem 1.5rem}
+body.mode-google.kiosk-active .gh{justify-content:flex-start;gap:3rem}body.mode-google.kiosk-active .gclock{order:-1}
+.gh{padding:.2rem .25rem .6rem;flex:none}.gh b{font-size:clamp(1.3rem,4.5vh,2.4rem)}.gh small{font-size:clamp(.8rem,2.2vh,1.1rem)}.gclock{font-size:clamp(2rem,9vh,4.5rem)}
+.gstage{flex:1;min-height:0;display:flex}
+.gc.big{flex:1;min-height:0;overflow:hidden;padding:clamp(1rem,3vh,2rem) clamp(1.2rem,3vw,2.5rem);gap:clamp(.4rem,1.5vh,1rem);cursor:pointer}
+.gc.big.fresh{animation:gin .5s ease both}@keyframes gin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.gct{font-size:clamp(1rem,3vh,1.6rem)}.gct i{font-size:clamp(1.3rem,4vh,2.2rem)}
+.gbody{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:clamp(1rem,4vw,3rem);align-items:center}.gbody.solo{grid-template-columns:1fr}
+@media (max-aspect-ratio:1/1){.gbody{grid-template-columns:1fr;grid-template-rows:auto 1fr;align-items:start}}
+.gl,.gx{min-width:0;min-height:0;display:flex;flex-direction:column;gap:.5rem;justify-content:center}
+.big .gh1{font-size:clamp(3rem,min(24vh,15vw),11rem)}.big .gh1.sm{font-size:clamp(1.4rem,min(6vh,4.2vw),3.4rem);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.big .gs{font-size:clamp(1rem,3vh,1.8rem)}.big .gr{font-size:clamp(1rem,3.2vh,2rem);padding:clamp(.4rem,1.6vh,1rem) 0}
+.big .gb{height:clamp(60px,18vh,200px)}.gring{width:clamp(80px,18vh,170px);height:clamp(80px,18vh,170px)}.gring span{width:78%;height:78%;font-size:clamp(1.4rem,5vh,3rem)}
+.gnav{flex:none;padding-top:.6rem}.gprog{height:4px;border-radius:4px;background:var(--g-line);overflow:hidden;margin-bottom:.6rem}.gprog i{display:block;height:100%;width:0;background:#8ab4f8;transition:width .2s linear}
+.gnr{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}.gdots,.gchips2{display:flex;gap:.4rem;flex-wrap:wrap}
+.gdot{display:flex;align-items:center;gap:.4rem;border:0;background:var(--g-card);color:var(--g-tx);border-radius:999px;padding:.4rem .7rem;font:500 clamp(.8rem,2.2vh,1rem) 'Outfit',system-ui,sans-serif;cursor:pointer;opacity:.6}.gdot i{font-style:normal;font-size:clamp(1rem,2.8vh,1.4rem)}.gdot.on{opacity:1;background:var(--g-hi)}
+.gchips2 .gchip{padding:.4rem .9rem;margin:0}`;
+    document.head.appendChild(css2);
     const gv = document.createElement('div'); gv.id = 'gView'; $('enclosureContainer').after(gv);
 
     const score = () => { const w = state.weather, t = w.tempC; let s = 9; if (t < 4) s -= 1.8; else if (t < 10) s -= .6; else if (t > 26) s -= 1.2; s -= (w.precipProb / 100) * 3.5; if (w.windKmh > 35) s -= 2.2; else if (w.windKmh > 22) s -= 1; return Math.max(1, Math.min(10, s)); };
@@ -1786,40 +1812,58 @@ body.mode-google #gView{display:block}body.mode-google.kiosk-active #gView{max-w
     const ICON = { clock: '🕒', weather: '🌤️', rain: '🌧️', wandel: '🥾', afval: '🗑️', stroom: '⚡', p2000: '🚨', news: '📰', sport: '⚽', table: '🏆', f1: '🏎️', countdown: '⏳' };
     const wIcon = c => c === 0 ? '☀️' : c <= 3 ? '⛅' : c <= 48 ? '🌫️' : c <= 67 ? '🌧️' : c <= 77 ? '🌨️' : c <= 82 ? '🌦️' : '⛈️';
     const typeCol = t => /GFT/.test(t) ? '#81c995' : /PMD/.test(t) ? '#fdd663' : /PAPIER/.test(t) ? '#8ab4f8' : '#bdc1c6';
-    let gFocus = null;
-    function card(v, big) {
-        const m = model(v), mx = m.bars ? Math.max(...m.bars.map(b => b[0]), 1) : 1, w2 = ['weather', 'news', 'stroom', 'rain'].includes(v);
-        const rows = (m.r || []).slice(0, big ? 8 : 3).map(r => `<div class="gr"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
-        const pills = v === 'afval' ? `<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin:.4rem 0">${getAfvalDisplayItems().slice(0, big ? 8 : 4).map(i => `<span class="gp"><i style="background:${typeCol(i.type)}"></i>${i.type} · ${dag(i.days)}</span>`).join('')}</div>` : '';
+    const pl = () => (state.cyclePlaylist.length ? state.cyclePlaylist : PRESETS.all.views);
+    function card(v) {
+        const m = model(v), mx = m.bars ? Math.max(...m.bars.map(b => b[0]), 1) : 1;
+        const rows = (m.r || []).slice(0, 6).map(r => `<div class="gr"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
+        const pills = v === 'afval' ? `<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin:.4rem 0">${getAfvalDisplayItems().slice(0, 5).map(i => `<span class="gp"><i style="background:${typeCol(i.type)}"></i>${i.type} · ${dag(i.days)}</span>`).join('')}</div>` : '';
         const bars = m.bars ? `<div class="gb">${m.bars.map(b => `<i style="height:${Math.max(4, Math.round(Math.max(0, b[0]) / mx * 100))}%;background:${b[1]}"></i>`).join('')}</div>` : '';
         const hero = `<div class="gh1${m.hs ? ' sm' : ''}">${m.h}</div>`;
         const top = m.ring ? `<div class="gtop"><div>${hero}<div class="gs">${m.s}</div></div><div class="gring" style="--p:${m.ring}"><span>${m.h}</span></div></div>` : `${hero}<div class="gs">${m.s}</div>`;
-        return `<div class="gc${big ? ' big' : ''}${w2 && !big ? ' w2' : ''}${state.autoCycle && v === state.activeView && !big ? ' act' : ''}" data-v="${v}" style="--c:${m.c}"><div class="gct"><i>${v === 'weather' ? wIcon(state.weather.weatherCode) : ICON[v] || ''}</i>${m.t}</div>${top}${bars}${pills}${rows}</div>`;
+        const ic = v === 'weather' ? wIcon(state.weather.weatherCode) : ICON[v] || '';
+        return `<div class="gc big${gv._view !== v ? ' fresh' : ''}" data-a="next" style="--c:${m.c}"><div class="gct"><i>${ic}</i>${m.t}</div><div class="gbody${rows ? '' : ' solo'}"><div class="gl">${top}${bars}${pills}</div>${rows ? `<div class="gx">${rows}</div>` : ''}</div></div>`;
     }
     function renderG() {
         if (!document.body.classList.contains('mode-google')) return;
+        const hd0 = $('topHeaderBar'), kiosk = document.body.classList.contains('kiosk-active');
+        document.documentElement.style.setProperty('--hdr', (kiosk || !hd0 ? 0 : hd0.offsetHeight + 8) + 'px');
         const now = new Date(), hr = now.getHours(), w = state.weather;
         const greet = hr < 6 ? 'Goedenacht' : hr < 12 ? 'Goedemorgen' : hr < 18 ? 'Goedemiddag' : 'Goedenavond';
+        const list = pl(), v = VIEW_LABELS[state.activeView] ? state.activeView : list[0];
         const head = `<div class="gh"><div><small>${now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })} · ${wIcon(w.weatherCode)} ${Math.round(w.tempC)}° ${state.location.name.split(' ')[0]}</small><b>${greet}</b></div><div class="gclock">${hhmm(now)}</div></div>`;
-        const chips = Object.entries(PRESETS).map(([k, p]) => `<button class="gchip${state.activePreset === k ? ' on' : ''}" data-p="${k}">${p.label}</button>`).join('') + '<button class="gchip ic" data-a="fs" title="Volledig scherm">⛶</button><button class="gchip ic" data-a="mode" title="Dot matrix">◐</button>';
-        const vs = (state.cyclePlaylist.length ? state.cyclePlaylist : PRESETS.all.views).filter(v => v !== 'clock');
-        const main = gFocus ? `<button class="gchip" data-a="back" style="margin-bottom:.8rem">← Terug</button>${card(gFocus, true)}` : `<div class="ggrid">${vs.map(v => card(v, false)).join('')}</div>`;
-        const html = `${head}<div class="gchips">${chips}</div>${main}`;
+        const dots = list.map(k => `<button class="gdot${k === v ? ' on' : ''}" data-v="${k}" title="${VIEW_LABELS[k]}"><i>${ICON[k] || ''}</i>${k === v ? `<span>${VIEW_LABELS[k].split(' ')[0]}</span>` : ''}</button>`).join('');
+        const chips = kiosk ? '' : Object.entries(PRESETS).map(([k, p]) => `<button class="gchip${state.activePreset === k ? ' on' : ''}" data-p="${k}">${p.label}</button>`).join('') + `<button class="gchip${state.autoCycle ? ' on' : ''}" data-a="cycle">${state.autoCycle ? '⏸ Auto' : '▶ Auto'}</button><button class="gchip" data-a="fs" title="Volledig scherm">⛶</button><button class="gchip" data-a="mode" title="Dot matrix">◐</button>`;
+        const html = `${head}<div class="gstage">${card(v)}</div><div class="gnav"><div class="gprog"><i id="gProgI"></i></div><div class="gnr"><div class="gdots">${dots}</div><div class="gchips2">${chips}</div></div></div>`;
         if (html !== gv._last) { gv.innerHTML = html; gv._last = html; }
+        gv._view = v;
     }
     gv.onclick = e => {
         const t = e.target.closest('[data-p],[data-a],[data-v]'); if (!t) return;
-        if (t.dataset.p) { applyPreset(t.dataset.p); gFocus = null; }
+        if (t.dataset.p) applyPreset(t.dataset.p);
         else if (t.dataset.a === 'fs') fsToggle();
         else if (t.dataset.a === 'mode') toggle();
-        else if (t.dataset.a === 'back') gFocus = null;
-        else if (t.dataset.v && !t.classList.contains('big')) { gFocus = t.dataset.v; state.activeView = t.dataset.v; }
+        else if (t.dataset.a === 'cycle') { state.autoCycle = !state.autoCycle; state.lastCycleSwitch = performance.now(); syncUI(); }
+        else if (t.dataset.a === 'next') { nextViewInPlaylist(); state.lastCycleSwitch = performance.now(); }
+        else if (t.dataset.v) switchView(t.dataset.v);
         renderG();
     };
+    /* swipe links/rechts */
+    let sx = null;
+    gv.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+    gv.addEventListener('touchend', e => {
+        if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
+        if (Math.abs(dx) < 50) return;
+        const l = pl(), i = l.indexOf(state.activeView); switchView(l[(i + (dx < 0 ? 1 : l.length - 1)) % l.length]); renderG();
+    }, { passive: true });
     setInterval(renderG, 1000);
+    setInterval(() => { const el = $('gProgI'); if (el) el.style.width = (state.autoCycle ? Math.min(100, (performance.now() - state.lastCycleSwitch) / (state.cycleIntervalSec * 10)) : 0) + '%'; }, 200);
+    window.addEventListener('resize', renderG);
+    document.addEventListener('fullscreenchange', () => setTimeout(renderG, 100));
+    new MutationObserver(() => setTimeout(renderG, 50)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('click', () => setTimeout(renderG, 0));
 
     /* ---- Weergave-knop (header + TV-modus) ---- */
-    const setMode = g => { document.body.classList.toggle('mode-google', g); try { localStorage.setItem('led_view_mode', g ? 'google' : 'dot'); } catch (e) {} mb.textContent = g ? '◐ Dot matrix' : '◐ Google-stijl'; renderG(); setTimeout(resizeCanvas, 50); };
+    const setMode = g => { document.body.classList.toggle('mode-google', g); try { localStorage.setItem('led_view_mode', g ? 'google' : 'dot'); } catch (e) {} mb.textContent = g ? '◐ Dot matrix' : '◐ Google-stijl'; if (g && !state.autoCycle) { state.autoCycle = true; state.lastCycleSwitch = performance.now(); syncUI(); } renderG(); setTimeout(resizeCanvas, 50); };
     const toggle = () => setMode(!document.body.classList.contains('mode-google'));
     const mb = document.createElement('button'); mb.className = 'px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer'; mb.onclick = toggle;
     const hd = $('topHeaderBar'); hd.insertBefore(mb, hd.children[1]);
