@@ -373,7 +373,7 @@
                                     <input id="afvalOverrideCb" type="checkbox" class="accent-amber-500">
                                     <span>Handmatige override gebruiken</span>
                                 </label>
-                                <span class="text-slate-500">Per regel: <code>TYPE;WEEKDAG</code> (bv. <code>GFT;DI</code>) of <code>TYPE;JJJJ-MM-DD</code></span>
+                                <span class="text-slate-500">Per regel: <code>TYPE;WEEKDAG</code> (bv. <code>GFT;DI</code>), <code>TYPE;JJJJ-MM-DD</code>, of met herhaling <code>TYPE;JJJJ-MM-DD;14</code> (elke 14 dagen, schuift zelf door)</span>
                             </div>
                         </div>
                         <textarea id="afvalOverrideText" rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono-tech text-slate-200 focus:outline-none focus:border-emerald-500" placeholder="GFT;DI&#10;PMD;DO&#10;PAPIER;2026-12-28&#10;REST;2026-12-30"></textarea>
@@ -780,7 +780,7 @@
             const lines = (state.afval.overrideText || '').split('\n').map(l => l.trim()).filter(Boolean);
             const res = [];
             for (const line of lines) {
-                const [typeRaw, whenRaw] = line.split(';').map(s => (s || '').trim());
+                const [typeRaw, whenRaw, ivRaw] = line.split(';').map(s => (s || '').trim());
                 if (!typeRaw || !whenRaw) continue;
                 let dt = null;
                 if (/^\d{4}-\d{2}-\d{2}$/.test(whenRaw)) {
@@ -789,7 +789,10 @@
                     dt = nextWeekdayDate(whenRaw);
                 }
                 if (dt && !isNaN(dt.getTime())) {
-                    res.push({ type: typeRaw.toUpperCase(), date: dt, days: daysUntil(dt) });
+                    const iv = parseInt(ivRaw, 10);
+                    if (iv > 0) { const t0 = new Date(); t0.setHours(0, 0, 0, 0); while (dt < t0) dt.setDate(dt.getDate() + iv); }
+                    const days = daysUntil(dt);
+                    if (days >= 0) res.push({ type: typeRaw.toUpperCase(), date: dt, days });
                 }
             }
             res.sort((a, b) => a.date - b.date);
@@ -876,7 +879,7 @@
             } catch (e) {
                 state.afval.status = 'CORS/API geblokkeerd — override actief';
                 if (badge) badge.textContent = state.afval.status;
-                showToast('Circulus API geblokkeerd door browser (CORS). Handmatige override staat klaar!');
+                showToast('Circulus laat geen directe aanvraag toe: gebruik het handmatige schema.');
             }
         }
 
@@ -924,7 +927,13 @@
                 if (!res.ok) throw new Error('HTTP');
                 const data = await res.json();
                 if (data.status === 'ok' && data.items?.length) {
-                    return data.items.slice(0, 8).map(it => ({ src: label, title: it.title }));
+                    let list = data.items.slice(0, 30).map(it => ({ src: label, title: it.title }));
+                    if (label.includes('APELDOORN')) {
+                        const re = /apeldoorn|beekbergen|ugchelen|hoenderloo|hoog soeren|loenen|uddel|lieren|klarenbeek|wenum|apenheul|veluwe/i;
+                        const loc = list.filter(i => re.test(i.title));
+                        list = loc.length ? loc : list.map(i => ({ ...i, src: 'GLD/REGIO' }));
+                    }
+                    return list.slice(0, 8);
                 }
                 throw new Error('Leeg');
             };
@@ -946,6 +955,23 @@
                 state.news.status = 'Geen live feed (stand-by)';
                 if (st) st.textContent = state.news.status;
             }
+        }
+
+        async function fetchF1NextRace() {
+            try {
+                const yr = new Date().getFullYear();
+                for (const u of ['https://api.jolpi.ca/ergast/f1/current/next.json', `https://api.jolpi.ca/ergast/f1/${yr + 1}.json`]) {
+                    const r = await fetch(u);
+                    if (!r.ok) continue;
+                    const races = (await r.json())?.MRData?.RaceTable?.Races || [];
+                    const race = races.find(x => new Date(`${x.date}T${x.time || '12:00:00Z'}`) > new Date());
+                    if (race) {
+                        state.f1.nextRaceName = race.raceName.replace('Grand Prix', 'GP').toUpperCase();
+                        state.f1.nextRaceDate = new Date(`${race.date}T${race.time || '12:00:00Z'}`);
+                        return;
+                    }
+                }
+            } catch (e) {}
         }
 
         async function fetchF1Standings() {
@@ -1088,7 +1114,8 @@
             drawText(`${Math.round(t)}°C • ${state.weather.windKmh}KM/U • ${state.weather.precipProb}%`, 4, 39, '#cbd5e1', 122);
 
             drawHLine(0, 48, 128, '#1e293b');
-            drawTicker(`WILD/UPDATE: ${state.wandel.wildNote}`, 54, '#34d399', 16);
+            const tips = [`WILD/UPDATE: ${state.wandel.wildNote}`, `DAGLICHT TOT ${state.weather.sunset}`, 'HOND AAN DE LIJN: WOLVEN EN WILD OP DE VELUWE', 'BLIJF OP DE PADEN, GEEF WILD RUST'];
+            drawTicker(tips[Math.floor(Date.now() / 25000) % tips.length], 54, '#34d399', 16);
         }
 
         function renderAfval() {
@@ -1099,8 +1126,8 @@
 
             const items = getAfvalDisplayItems();
             if (!items.length) {
-                drawText('GEEN MATCH / CORS', 4, 20, '#f87171', 120);
-                drawText('ZET OVERRIDE AAN', 4, 30, '#fbbf24', 120);
+                drawText('GEEN DATA', 4, 20, '#f87171', 120);
+                drawText('VUL SCHEMA IN', 4, 30, '#fbbf24', 120);
                 drawText('IN INSTELLINGEN', 4, 39, '#94a3b8', 120);
                 return;
             }
@@ -1164,11 +1191,9 @@
             drawTicker(item.text, 29, '#e2e8f0', 20);
 
             drawHLine(0, 41, 128, '#1e293b');
-            const prev = state.p2000.items[1];
-            if (prev) {
-                drawText(`VORIGE: ${prev.type} • ${prev.ageMin}M`, 4, 46, '#94a3b8', 120);
-                drawText(prev.text.slice(0, 24), 4, 55, '#64748b', 120);
-            }
+            [state.p2000.items[1], state.p2000.items[2]].forEach((p, i) => {
+                if (p) drawText(`${p.type} ${p.ageMin}M ${p.text.slice(0, 16)}`, 4, 45 + i * 9, i ? '#64748b' : '#94a3b8', 122);
+            });
         }
 
         function renderNews(now) {
@@ -1617,6 +1642,8 @@
             fetchP2000();
             fetchNews();
             fetchF1Standings();
+            fetchF1NextRace();
+            setInterval(fetchF1NextRace, 6 * 60 * 60 * 1000);
             setInterval(fetchWeather, 10 * 60 * 1000);
             setInterval(fetchP2000, 60 * 1000);
             setInterval(fetchNews, 5 * 60 * 1000);
@@ -1624,5 +1651,169 @@
             requestAnimationFrame(animate);
         };
     </script>
+<script>
+/* ===== ADD-ON: live data + Google-weergave ===== */
+(function () {
+    const $ = id => document.getElementById(id);
+    const eur = v => '€' + v.toFixed(2).replace('.', ',');
+    const hhmm = d => d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+    try { state.stroom.opslag = parseFloat(localStorage.getItem('led_opslag')) || 0.11; } catch (e) { state.stroom.opslag = 0.11; }
+    state.stroom.hours = [];
+
+    /* ---- Live stroomprijs (Energy-Charts, NL day-ahead + opslag + btw) ---- */
+    async function fetchStroom() {
+        const S = state.stroom, st = $('stroomStatus');
+        try {
+            const d = new Date(), pad = n => String(n).padStart(2, '0');
+            const ds = x => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;
+            const r = await fetch(`https://api.energy-charts.info/price?bzn=NL&start=${ds(d)}&end=${ds(new Date(d.getTime() + 864e5))}`);
+            if (!r.ok) throw new Error('HTTP');
+            const j = await r.json(), by = {};
+            j.unix_seconds.forEach((u, i) => { if (j.price[i] == null) return; (by[Math.floor(u / 3600)] = by[Math.floor(u / 3600)] || []).push(j.price[i]); });
+            const hours = Object.keys(by).map(k => ({ t: new Date(k * 3600e3), p: (by[k].reduce((a, b) => a + b, 0) / by[k].length / 1000 + S.opslag) * 1.21 }))
+                .filter(h => h.t.getTime() > d.getTime() - 3600e3).sort((a, b) => a.t - b.t).slice(0, 24);
+            if (!hours.length) throw new Error('Leeg');
+            S.hours = hours;
+            S.avgKwh = hours.reduce((a, h) => a + h.p, 0) / hours.length;
+            S.cheap = hours.reduce((a, h) => h.p < a.p ? h : a);
+            S.peak = hours.reduce((a, h) => h.p > a.p ? h : a);
+            if (!S.manual) S.priceKwh = hours[0].p;
+            S.source = 'Live (Energy-Charts)';
+        } catch (e) { S.source = 'Geen live prijs: handmatig/fallback'; }
+        if (st) st.textContent = S.source;
+    }
+
+    /* ---- Live sport (TheSportsDB gratis testsleutel, Eredivisie) ---- */
+    const abbr = n => String(n).replace(/^(FC|SC|SV|AFC|NEC) /i, '').trim().slice(0, 3).toUpperCase();
+    async function fetchSport() {
+        try {
+            const y = new Date().getFullYear(), season = new Date().getMonth() >= 6 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
+            const [ev, tb] = await Promise.all([
+                fetch('https://www.thesportsdb.com/api/v1/json/3/eventspastleague.php?id=4337').then(r => r.json()),
+                fetch(`https://www.thesportsdb.com/api/v1/json/3/lookuptable.php?l=4337&s=${season}`).then(r => r.json())
+            ]);
+            const evs = (ev.events || []).filter(e => e.intHomeScore != null && e.intAwayScore != null)
+                .sort((a, b) => String(b.dateEvent).localeCompare(String(a.dateEvent))).slice(0, 4);
+            if (evs.length) state.sport.matches = evs.map(e => ({ comp: 'ERE', home: abbr(e.strHomeTeam), away: abbr(e.strAwayTeam), score: `${e.intHomeScore}-${e.intAwayScore}`, status: 'EINDE' }));
+            const rows = (tb.table || []).sort((a, b) => a.intRank - b.intRank).slice(0, 5);
+            if (rows.length) state.sport.table = rows.map(t => ({ pos: +t.intRank, team: abbr(t.strTeam), p: +t.intPlayed, pts: +t.intPoints }));
+        } catch (e) {}
+    }
+
+    /* ---- Live regen komende 2 uur (Buienradar) ---- */
+    async function fetchRain() {
+        try {
+            const r = await fetch(`https://gpsgadget.buienradar.nl/data/raintext?lat=${state.location.lat.toFixed(2)}&lon=${state.location.lon.toFixed(2)}`);
+            if (!r.ok) throw new Error('HTTP');
+            const v = (await r.text()).trim().split(/\r?\n/).map(l => parseInt(l, 10)).filter(n => !isNaN(n));
+            if (v.length) state.weather.rain2h = v.map(n => n > 0 ? Math.pow(10, (n - 109) / 32) : 0);
+        } catch (e) {}
+    }
+    const wet = () => state.weather.rain2h && state.weather.rain2h.some(x => x > 0.05);
+
+    window.renderStroom = function () {
+        clearBuffer('#030405');
+        const S = state.stroom, p = S.priceKwh, a = S.avgKwh;
+        const label = p <= a * 0.85 ? 'LAAG' : (p >= a * 1.15 ? 'PIEK' : 'NORMAAL');
+        const col = label === 'LAAG' ? '#34d399' : (label === 'PIEK' ? '#f87171' : '#fbbf24');
+        drawText('STROOMPRIJS NU', 2, 2, '#fbbf24', 90);
+        fillRect(92, 1, 34, 8, label === 'LAAG' ? '#065f46' : (label === 'PIEK' ? '#7f1d1d' : '#78350f'));
+        drawText(label, 95, 2, col, 30);
+        drawHLine(0, 10, 128, '#1e293b');
+        drawText(`${eur(p)} / KWH`, 4, 15, col, 120);
+        drawText(`1U AIRFRYER ~ ${eur(p * 1.5)}`, 4, 26, '#cbd5e1', 120);
+        drawText(S.cheap ? `GOEDKOOPST ${hhmm(S.cheap.t)} ${eur(S.cheap.p)}` : `WASBEURT    ~ ${eur(p * 0.85)}`, 4, 35, '#34d399', 124);
+        if (S.hours.length) {
+            const max = Math.max(...S.hours.map(h => h.p)), min = Math.min(0, ...S.hours.map(h => h.p));
+            S.hours.slice(0, 24).forEach((h, i) => {
+                const bh = Math.max(1, Math.round(((h.p - min) / (max - min || 1)) * 9));
+                fillRect(4 + i * 5, 47 - bh, 4, bh, h.p <= a * 0.85 ? '#34d399' : (h.p >= a * 1.15 ? '#f87171' : '#fbbf24'));
+            });
+        } else drawHLine(0, 48, 128, '#1e293b');
+        const tip = label === 'PIEK' ? 'TIP: WASMACHINE & VAATWASSER UITSTELLEN' : (label === 'LAAG' ? 'TIP: GOED MOMENT OM TE LADEN / WASSEN' : (S.cheap ? `TIP: GOEDKOOPSTE UUR ${hhmm(S.cheap.t)}` : 'TIP: NORMAAL TARIEF, LET OP PIEK'));
+        drawTicker(tip, 54, col, 16);
+    };
+    const oldRain = window.renderRain;
+    window.renderRain = function () {
+        oldRain();
+        if (state.weather.rain2h) { fillRect(0, 12, 128, 7, '#030405'); drawText(`NU: ${state.weather.precipProb}% • 2U: ${wet() ? 'REGEN' : 'DROOG'}`, 4, 12, wet() ? '#60a5fa' : '#34d399', 120); }
+    };
+
+    /* ---- Google-weergave ---- */
+    const css = document.createElement('style');
+    css.textContent = `:root{--g-bg:#202124;--g-card:#2d2e31;--g-tx:#e8eaed;--g-sub:#9aa0a6;--g-line:#3c4043}
+@media (prefers-color-scheme:light){:root{--g-bg:#f8f9fa;--g-card:#fff;--g-tx:#202124;--g-sub:#5f6368;--g-line:#e8eaed}}
+body.mode-google{background:var(--g-bg)}body.mode-google #enclosureContainer{display:none}
+#gView{display:none;width:100%;max-width:72rem;padding:0 .75rem;font-family:'Inter',system-ui,sans-serif}
+body.mode-google #gView{display:block}body.mode-google.kiosk-active #gView{max-width:100vw;padding:1rem;min-height:100vh;display:flex;align-items:center}
+.g-card{background:var(--g-card);color:var(--g-tx);border-radius:32px;padding:clamp(1.25rem,4vw,2.75rem);width:100%;display:grid;grid-template-columns:1.15fr 1fr;gap:2rem;min-height:min(78vh,620px);cursor:pointer}
+@media(max-width:700px){.g-card{grid-template-columns:1fr}}
+.g-top{display:flex;justify-content:space-between;font-size:.85rem;letter-spacing:.12em;text-transform:uppercase;color:var(--g-sub);grid-column:1/-1}
+.g-hero{font-size:clamp(3.5rem,13vw,9rem);font-weight:500;line-height:1;letter-spacing:-.03em}.g-hero.sm{font-size:clamp(1.6rem,4vw,2.8rem);line-height:1.25;letter-spacing:0}
+.g-sub{font-size:clamp(1rem,2.4vw,1.6rem);color:var(--g-sub);margin-top:.75rem}
+.g-row{display:flex;justify-content:space-between;gap:1rem;padding:.85rem 0;border-bottom:1px solid var(--g-line);font-size:clamp(1rem,2.2vw,1.4rem)}.g-row span:first-child{color:var(--g-sub)}
+.g-bars{display:flex;align-items:flex-end;gap:4px;height:90px;margin-top:1.5rem}.g-bars i{flex:1;border-radius:6px 6px 0 0;min-height:4px}
+.g-dots{grid-column:1/-1;display:flex;gap:6px;justify-content:center}.g-dots i{width:8px;height:8px;border-radius:50%;background:var(--g-line)}`;
+    document.head.appendChild(css);
+    const gv = document.createElement('div'); gv.id = 'gView'; $('enclosureContainer').after(gv);
+    gv.onclick = () => nextViewInPlaylist();
+
+    const score = () => { const w = state.weather, t = w.tempC; let s = 9; if (t < 4) s -= 1.8; else if (t < 10) s -= .6; else if (t > 26) s -= 1.2; s -= (w.precipProb / 100) * 3.5; if (w.windKmh > 35) s -= 2.2; else if (w.windKmh > 22) s -= 1; return Math.max(1, Math.min(10, s)); };
+    const dag = d => d === 0 ? 'vandaag' : d === 1 ? 'morgen' : `over ${d} dagen`;
+    function model(v) {
+        const w = state.weather, S = state.stroom, now = new Date(), G = { b: '#8ab4f8', r: '#f28b82', y: '#fdd663', g: '#81c995' };
+        const wl = weatherCodeLabel(w.weatherCode).toLowerCase();
+        switch (v) {
+            case 'weather': return { t: 'Weer', h: `${Math.round(w.tempC)}°`, s: `${wl} • ${Math.round(w.minTempC)}° / ${Math.round(w.maxTempC)}°`, c: G.b, r: [['Wind', `${w.windKmh} km/u`], ['Luchtvochtigheid', `${w.humidity}%`], ['Kans op regen', `${w.precipProb}%`]] };
+            case 'rain': return { t: 'Regen', h: `${w.precipProb}%`, s: w.rain2h ? (wet() ? 'Regen verwacht binnen 2 uur' : 'Droog de komende 2 uur') : 'kans op regen nu', c: G.b, bars: w.hourlyRain.map(x => [x, '#8ab4f8']), r: [['Komende 12 uur', `max ${Math.max(...w.hourlyRain)}%`]] };
+            case 'wandel': { const sc = score(); return { t: 'Wandelen • Veluwe', h: sc.toFixed(1), s: sc >= 7.5 ? 'Prima wandelweer' : sc >= 5 ? 'Redelijk weer' : 'Liever binnen blijven', c: sc >= 7 ? G.g : sc >= 5 ? G.y : G.r, r: [['Temperatuur', `${Math.round(w.tempC)}°C`], ['Wind', `${w.windKmh} km/u`], ['Daglicht tot', w.sunset], ['Wild', state.wandel.wildNote]] }; }
+            case 'afval': { const it = getAfvalDisplayItems(); return { t: 'Afvalkalender', h: it[0] ? dag(it[0].days) : 'Geen data', hs: !!it[0], s: it[0] ? it[0].type : 'Vul het schema in bij instellingen', c: G.g, r: it.slice(0, 5).map(i => [i.type, dag(i.days)]) }; }
+            case 'stroom': { const a = S.avgKwh, l = S.priceKwh <= a * .85 ? 'laag' : S.priceKwh >= a * 1.15 ? 'piek' : 'normaal'; return { t: 'Stroomprijs', h: eur(S.priceKwh), s: `${l} • per kWh`, c: l === 'laag' ? G.g : l === 'piek' ? G.r : G.y, bars: S.hours.map(h => [h.p, h.p <= a * .85 ? G.g : h.p >= a * 1.15 ? G.r : G.y]), r: [['Goedkoopste uur', S.cheap ? `${hhmm(S.cheap.t)} • ${eur(S.cheap.p)}` : '-'], ['Duurste uur', S.peak ? `${hhmm(S.peak.t)} • ${eur(S.peak.p)}` : '-'], ['1 uur airfryer', eur(S.priceKwh * 1.5)], ['Wasbeurt', eur(S.priceKwh * .85)]] }; }
+            case 'p2000': { const i = state.p2000.items; return { t: 'P2000', h: i[0] ? i[0].type : '-', s: i[0] ? `${i[0].area} • ${i[0].ageMin} min geleden` : 'Geen meldingen', c: G.r, r: i.slice(0, 5).map(x => [`${x.type} • ${x.ageMin}m`, x.text.slice(0, 40)]) }; }
+            case 'news': { const n = state.news.items, it = n[state.news.idx % Math.max(1, n.length)] || { src: '', title: '-' }; return { t: `Nieuws • ${it.src}`, h: it.title, hs: true, s: `${(state.news.idx % Math.max(1, n.length)) + 1} / ${n.length}`, c: G.b, r: n.slice(0, 5).map(x => [x.src, x.title.slice(0, 48)]) }; }
+            case 'sport': return { t: 'Eredivisie • uitslagen', h: state.sport.matches[0] ? state.sport.matches[0].score : '-', s: state.sport.matches[0] ? `${state.sport.matches[0].home} - ${state.sport.matches[0].away}` : '', c: G.g, r: state.sport.matches.map(m => [`${m.home} - ${m.away}`, m.score]) };
+            case 'table': return { t: 'Eredivisie • stand', h: state.sport.table[0] ? state.sport.table[0].team : '-', s: 'koploper', c: G.g, r: state.sport.table.map(x => [`${x.pos}. ${x.team}`, `${x.pts} pt • ${x.p} gesp.`]) };
+            case 'f1': return { t: 'Formule 1', h: `${Math.max(0, daysUntil(state.f1.nextRaceDate))} d`, s: `tot ${state.f1.nextRaceName}`, c: G.r, r: state.f1.drivers.slice(0, 5).map(d => [`${d.pos}. ${d.code}`, `${d.pts} pt`]) };
+            case 'countdown': { const it = state.countdownText.split('\n').map(l => l.split(';')).map(([n, d]) => ({ n: (n || '').trim(), d: daysUntil(new Date((d || '').trim() + 'T00:00:00')) })).filter(x => x.n && x.d >= 0).sort((a, b) => a.d - b.d); return { t: 'Countdown', h: it[0] ? `${it[0].d}`: '-', s: it[0] ? `dagen tot ${it[0].n.toLowerCase()}` : '', c: G.y, r: it.slice(0, 5).map(x => [x.n, dag(x.d)]) }; }
+            default: return { t: 'Apeldoorn', h: hhmm(now), s: now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }), c: G.y, r: [['Weer', `${Math.round(w.tempC)}° • ${wl}`], ['Zon op / onder', `${w.sunrise} / ${w.sunset}`], ['Wind', `${w.windKmh} km/u`]] };
+        }
+    }
+    function renderG() {
+        if (!document.body.classList.contains('mode-google')) return;
+        const m = model(state.activeView), mx = m.bars ? Math.max(...m.bars.map(b => b[0]), 1) : 1, list = state.cyclePlaylist;
+        gv.innerHTML = `<div class="g-card"><div class="g-top"><span>${VIEW_LABELS[state.activeView] || m.t}</span><span>${hhmm(new Date())}</span></div>
+<div><div class="g-hero${m.hs ? ' sm' : ''}" style="color:${m.c}">${m.h}</div><div class="g-sub">${m.s}</div>${m.bars ? `<div class="g-bars">${m.bars.map(b => `<i style="height:${Math.max(4, Math.round(Math.max(0, b[0]) / mx * 100))}%;background:${b[1]}"></i>`).join('')}</div>` : ''}</div>
+<div>${(m.r || []).map(r => `<div class="g-row"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div>
+<div class="g-dots">${list.map(x => `<i style="${x === state.activeView ? 'background:' + m.c : ''}"></i>`).join('')}</div></div>`;
+    }
+    setInterval(renderG, 1000);
+
+    /* ---- Weergave-knop (header + TV-modus) ---- */
+    const setMode = g => { document.body.classList.toggle('mode-google', g); try { localStorage.setItem('led_view_mode', g ? 'google' : 'dot'); } catch (e) {} mb.textContent = g ? '◐ Dot matrix' : '◐ Google-stijl'; renderG(); setTimeout(resizeCanvas, 50); };
+    const toggle = () => setMode(!document.body.classList.contains('mode-google'));
+    const mb = document.createElement('button'); mb.className = 'px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer'; mb.onclick = toggle;
+    const hd = $('topHeaderBar'); hd.insertBefore(mb, hd.children[1]);
+    const kf = $('kioskFloatingControls');
+    if (kf && kf.querySelector('button')) { const kb = document.createElement('button'); kb.className = kf.querySelector('button').className; kb.textContent = 'Weergave'; kb.onclick = toggle; kf.prepend(kb); }
+    let saved = 'dot'; try { saved = localStorage.getItem('led_view_mode') || 'dot'; } catch (e) {}
+    setMode(saved === 'google');
+
+    /* ---- Stroom: opslag-instelling + manueel/live ---- */
+    const ab = $('stroomApplyBtn');
+    if (ab) {
+        const oi = document.createElement('input'); oi.type = 'number'; oi.step = '0.01'; oi.value = state.stroom.opslag; oi.title = 'Opslag per kWh excl. btw (energiebelasting + leverancier)';
+        oi.className = 'w-24 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-slate-200';
+        oi.onchange = () => { state.stroom.opslag = parseFloat(oi.value) || 0; try { localStorage.setItem('led_opslag', oi.value); } catch (e) {} state.stroom.manual = false; fetchStroom(); };
+        ab.after(oi); const lb = document.createElement('span'); lb.className = 'text-[10px] text-slate-500'; lb.textContent = 'opslag/kWh excl. btw'; oi.after(lb);
+        ab.addEventListener('click', () => { state.stroom.manual = true; });
+    }
+
+    window.addEventListener('load', () => {
+        fetchStroom(); fetchSport(); fetchRain();
+        setInterval(fetchStroom, 30 * 60 * 1000); setInterval(fetchSport, 10 * 60 * 1000); setInterval(fetchRain, 5 * 60 * 1000);
+    });
+})();
+
+</script>
 </body>
 </html>
