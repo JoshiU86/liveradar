@@ -1751,7 +1751,7 @@
     const fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap'; document.head.appendChild(fl);
     const css = document.createElement('style');
     css.textContent = `:root{--g-bg:#131314;--g-card:#1e1f20;--g-hi:#2b2d30;--g-tx:#e3e3e3;--g-sub:#a8abaf;--g-line:#3a3c3f}
-@media (prefers-color-scheme:light){:root{--g-bg:#f0f4f9;--g-card:#fff;--g-hi:#e3e9f1;--g-tx:#1f1f1f;--g-sub:#5f6368;--g-line:#dde3ea}}
+body.g-light{--g-bg:#f0f4f9;--g-card:#fff;--g-hi:#e3e9f1;--g-tx:#1f1f1f;--g-sub:#5f6368;--g-line:#dde3ea}
 body.kiosk-active #enclosureContainer{max-width:min(97vw,calc(2 * (100vh - 130px)))!important}
 body.mode-google{overflow:hidden;background:var(--g-bg)}body.mode-google #enclosureContainer,body.mode-google #kioskFloatingControls{display:none!important}
 #gView{display:none;font-family:'Outfit','Inter',system-ui,sans-serif;color:var(--g-tx);-webkit-user-select:none;user-select:none}
@@ -1774,7 +1774,8 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;inset:
 .gchip{font-size:clamp(1rem,2.8vmin,1.7rem)}.gct{font-size:clamp(.95rem,min(7.5cqh,5cqw),2.1rem)}
 .gh1{font-size:clamp(2.2rem,min(34cqh,21cqw),13rem)}.gh1.sm{font-size:clamp(1.3rem,min(12cqh,7cqw),3.4rem);-webkit-line-clamp:5}
 .gs{font-size:clamp(.95rem,min(9.5cqh,5.6cqw),2.3rem)}.gr,.gp{font-size:clamp(.9rem,min(8.5cqh,4.8cqw),2rem)}
-.gring{width:min(38cqh,30cqw,160px)}.gring span{font-size:clamp(1.2rem,min(12cqh,9cqw),2.6rem)}.gb{min-height:36px}`;
+.gring{width:min(38cqh,30cqw,160px)}.gring span{font-size:clamp(1.2rem,min(12cqh,9cqw),2.6rem)}.gb{min-height:36px}
+.gnews{position:relative;flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:.55em}.gn{font-size:clamp(1rem,min(8cqh,4.8cqw),2.1rem);line-height:1.25;border-top:1px solid color-mix(in srgb,var(--c) 20%,var(--g-line));padding-top:.45em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}`;
     document.head.appendChild(css2);
     const gv = document.createElement('div'); gv.id = 'gView'; $('enclosureContainer').after(gv);
     gv.innerHTML = '<div class="gh" id="g_h"></div><div class="gchips" id="g_c"></div><div class="ggrid" id="g_g"></div><div class="gbar"><i id="g_p"></i></div>';
@@ -1809,7 +1810,12 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;inset:
     const typeCol = t => /GFT/.test(t) ? '#81c995' : /PMD/.test(t) ? '#fdd663' : /PAPIER/.test(t) ? '#8ab4f8' : '#bdc1c6';
     const GPAGES = [{ l: 'Thuis', v: ['weather', 'stroom', 'countdown'] }, { l: 'Sport', v: ['sport', 'table', 'f1'] }, { l: 'Weer & nieuws', v: ['rain', 'wandel', 'news', 'p2000'] }];
     let gPage = 0, gLast = performance.now(), gFocus = null, gFocusAt = 0;
+    const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     function card(v, nRows, span) {
+        if (v === 'news') {
+            const it = state.news.items || [];
+            return `<div class="gc" data-v="news" style="--c:#8ab4f8;grid-column:span ${span}"><div class="gct"><i>📰</i>Headlines • ${esc(it[0] ? it[0].src : 'NOS')}</div><div class="gnews">${it.slice(0, 8).map(x => `<div class="gn">${esc(x.title)}</div>`).join('')}</div></div>`;
+        }
         const m = model(v), mx = m.bars ? Math.max(...m.bars.map(b => b[0]), 1) : 1;
         const rows = (m.r || []).slice(0, m.bars && nRows < 8 ? nRows - 1 : nRows).map(r => `<div class="gr"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
         const pills = v === 'afval' ? `<div class="gpw">${getAfvalDisplayItems().slice(0, nRows).map(i => `<span class="gp"><i style="background:${typeCol(i.type)}"></i>${i.type} · ${dag(i.days)}</span>`).join('')}</div>` : '';
@@ -1825,17 +1831,19 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;inset:
         if (state.autoCycle && !gFocus && t - gLast >= sec * 1000) { gPage = (gPage + 1) % GPAGES.length; gLast = t; }
         const greet = hr < 6 ? 'Goedenacht' : hr < 12 ? 'Goedemorgen' : hr < 18 ? 'Goedemiddag' : 'Goedenavond';
         put('g_h', `<div><small>${now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })} · ${wIcon(w.weatherCode)} ${Math.round(w.tempC)}° ${state.location.name.split(' ')[0]}</small><b>${greet}</b></div><div class="gclock">${hhmm(now)}</div>`);
-        put('g_c', GPAGES.map((p, i) => `<button class="gchip${!gFocus && i === gPage ? ' on' : ''}" data-g="${i}">${p.l}</button>`).join('') + (gFocus ? '<button class="gchip on" data-a="back">← Terug</button>' : '') + `<button class="gchip ic" data-a="pause">${state.autoCycle ? '⏸' : '▶'}</button><button class="gchip" data-a="fs">⛶</button><button class="gchip" data-a="mode">◐</button>`);
+        put('g_c', GPAGES.map((p, i) => `<button class="gchip${!gFocus && i === gPage ? ' on' : ''}" data-g="${i}">${p.l}</button>`).join('') + (gFocus ? '<button class="gchip on" data-a="back">← Terug</button>' : '') + `<button class="gchip ic" data-a="pause">${state.autoCycle ? '⏸' : '▶'}</button><button class="gchip" data-a="theme">${document.body.classList.contains('g-light') ? '🌙' : '☀'}</button><button class="gchip" data-a="fs">⛶</button><button class="gchip" data-a="mode">◐</button>`);
         const vs = gFocus ? [gFocus] : GPAGES[gPage].v, n = vs.length, land = innerWidth >= innerHeight * 1.1;
         const cols = n === 1 ? 1 : land ? (n <= 3 ? n : Math.ceil(n / 2)) : (n <= 2 ? 1 : 2), g = $('g_g');
         g.style.setProperty('--cols', cols); g.style.setProperty('--rows', Math.ceil(n / cols));
         put('g_g', vs.map((v, i) => card(v, gFocus ? 8 : (n > 3 ? 2 : 3), i === n - 1 && n % cols ? cols - (n % cols) + 1 : 1)).join(''));
+        document.querySelectorAll('#g_g .gnews').forEach(c => { [...c.children].forEach(ch => { ch.style.display = ''; }); [...c.children].forEach(ch => { if (ch.offsetTop + ch.offsetHeight > c.clientHeight + 1) ch.style.display = 'none'; }); });
         $('g_p').style.width = (state.autoCycle && !gFocus ? Math.min(100, (t - gLast) / (sec * 10)) : 0) + '%';
     }
     gv.onclick = e => {
         const b = e.target.closest('[data-g],[data-a],[data-v]'); if (!b) return;
         if (b.dataset.g !== undefined) { gPage = +b.dataset.g; gFocus = null; gLast = performance.now(); }
         else if (b.dataset.a === 'pause') { state.autoCycle = !state.autoCycle; gLast = performance.now(); }
+        else if (b.dataset.a === 'theme') { document.body.classList.toggle('g-light'); try { localStorage.setItem('led_g_theme', document.body.classList.contains('g-light') ? 'light' : 'dark'); } catch (e) {} }
         else if (b.dataset.a === 'fs') fsToggle();
         else if (b.dataset.a === 'mode') toggle();
         else if (b.dataset.a === 'back') gFocus = null;
@@ -1852,6 +1860,7 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;inset:
     const hd = $('topHeaderBar'); hd.insertBefore(mb, hd.children[1]);
     const kf = $('kioskFloatingControls');
     if (kf && kf.querySelector('button')) { const kb = document.createElement('button'); kb.className = kf.querySelector('button').className; kb.textContent = 'Weergave'; kb.onclick = toggle; kf.prepend(kb); }
+    try { if (localStorage.getItem('led_g_theme') === 'light') document.body.classList.add('g-light'); } catch (e) {}
     let saved = 'dot'; try { saved = localStorage.getItem('led_view_mode') || 'dot'; } catch (e) {}
     setMode(saved === 'google');
 
