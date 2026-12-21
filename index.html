@@ -1668,7 +1668,7 @@
     const mark = (k, ok, src) => { const e = LV[k]; e.tried = true; if (ok) { e.ok = true; e.t = Date.now(); if (src) e.src = src; } };
     const fresh = k => LV[k].ok && Date.now() - LV[k].t < SRC[k][1] * 60000;
     const VSRC = { clock: 'weather', weather: 'weather', rain: 'weather', wandel: 'weather', stroom: 'stroom', sport: 'sport', table: 'sport', f1: 'f1', news: 'news', p2000: 'p2000' };
-    const isLive = v => { const k = VSRC[v]; return !k || (k === 'stroom' ? state.stroom.live && fresh(k) : fresh(k)); };
+    const isLive = v => { if (v === 'table') return fresh('sport') && state.sport.table.length > 0; const k = VSRC[v]; return !k || (k === 'stroom' ? state.stroom.live && fresh(k) : fresh(k)); };
     const isPending = v => { const k = VSRC[v]; return !!k && !LV[k].tried; };
     state.f1.nextLive = false;
     function noData(v) {
@@ -1677,7 +1677,7 @@
         if (!p) { drawText(SRC[k][0].toUpperCase() + ': NIET BEREIKBAAR', 4, 26, '#94a3b8', 124); drawText(LV[k].t ? 'LAATST LIVE ' + hhmm(new Date(LV[k].t)) : 'NOG NIET LIVE GEWEEST', 4, 36, '#64748b', 124); drawText('OPNIEUW PROBEREN...', 4, 50, '#475569', 124); }
     }
     [['renderWeather', 'weather'], ['renderRain', 'rain'], ['renderWandelVeluwe', 'wandel'], ['renderP2000', 'p2000'], ['renderNews', 'news'], ['renderSport', 'sport'], ['renderTable', 'table'], ['renderF1', 'f1']].forEach(([fn, v]) => {
-        const o = window[fn]; window[fn] = function (...a) { if (!isLive(v)) { noData(v); return; } o.apply(this, a); if (v === 'f1' && !state.f1.nextLive) { fillRect(0, 55, 128, 9, '#030405'); drawText('VOLGENDE RACE: ONBEKEND', 4, 56, '#64748b', 124); } };
+        const o = window[fn]; window[fn] = function (...a) { if (!isLive(v)) { noData(v); return; } o.apply(this, a); if (v === 'sport' && !state.sport.matches.length) drawText('GEEN WEDSTRIJDEN', 4, 26, '#94a3b8', 120); if (v === 'f1' && !state.f1.nextLive) { fillRect(0, 55, 128, 9, '#030405'); drawText('VOLGENDE RACE: ONBEKEND', 4, 56, '#64748b', 124); } };
     });
     { const o = window.renderClockWeatherSun; window.renderClockWeatherSun = function () { o(); if (!isLive('clock')) { fillRect(77, 3, 51, 27, '#030405'); drawText('GEEN LIVE', 82, 8, '#f87171', 44); drawText('WEER', 82, 16, '#f87171', 44); fillRect(0, 33, 128, 31, '#030405'); drawText('ZON: GEEN LIVE DATA', 4, 44, '#64748b', 124); } }; }
     async function getRssItems(url) {
@@ -1781,37 +1781,43 @@
         if (st) st.textContent = S.source;
     }
 
-    /* ---- Live sport: ESPN (live scores, programma, stand), terugval TheSportsDB ---- */
-    state.sport.hasLive = false;
+    /* ---- Live sport: ESPN + TheSportsDB (aanvullend), met proxy-terugval en foutmelding ---- */
+    state.sport.hasLive = false; state.sport.matches = []; state.sport.table = []; LV.sport.err = '';
     const abv = t => (t && (t.abbreviation || String(t.shortDisplayName || t.displayName || '').slice(0, 3).toUpperCase())) || '???';
-    const ymd = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-    async function sportESPN() {
-        const base = 'https://site.api.espn.com/apis', lg = 'soccer/ned.1';
-        const sb = await (await fetch(`${base}/site/v2/sports/${lg}/scoreboard?limit=100&dates=${ymd(new Date(Date.now() - 3 * 864e5))}-${ymd(new Date(Date.now() + 4 * 864e5))}`)).json();
-        if (!Array.isArray(sb.events)) throw new Error('geen events');
-        const evs = sb.events.map(e => { const c = (e.competitions || [])[0] || {}, h = (c.competitors || []).find(x => x.homeAway === 'home'), a = (c.competitors || []).find(x => x.homeAway === 'away'); if (!h || !a) return null; const k = new Date(e.date), st = (e.status && e.status.type && e.status.type.state) || 'pre';
-            return { st, ts: k.getTime(), home: abv(h.team), away: abv(a.team), score: st === 'pre' ? '-' : `${h.score}-${a.score}`, status: st === 'in' ? ((e.status.displayClock || (e.status.type && e.status.type.shortDetail) || 'LIVE') + '') : st === 'post' ? 'EINDE' : (k.toDateString() === new Date().toDateString() ? hhmm(k) : `${String(k.getDate()).padStart(2, '0')}-${String(k.getMonth() + 1).padStart(2, '0')}`), comp: 'ERE' }; }).filter(Boolean);
-        const lv = evs.filter(x => x.st === 'in'), up = evs.filter(x => x.st === 'pre').sort((a, b) => a.ts - b.ts), fin = evs.filter(x => x.st === 'post').sort((a, b) => b.ts - a.ts);
-        state.sport.matches = lv.concat(fin.slice(0, 2), up.slice(0, 2)).slice(0, 4); state.sport.hasLive = lv.length > 0;
-        try { const j = await (await fetch(`${base}/v2/sports/${lg}/standings`)).json(), en = (((j.children || [])[0] || {}).standings || {}).entries || [];
-            if (en.length) state.sport.table = en.map(e => { const g = n => ((e.stats || []).find(x => x.name === n) || {}).value; return { pos: g('rank') || 0, team: abv(e.team), p: g('gamesPlayed') || 0, pts: g('points') || 0 }; }).sort((a, b) => a.pos - b.pos).slice(0, 5); } catch (e) {}
-        return 'ESPN';
-    }
-    async function sportDB() {
-        const y = new Date().getFullYear(), season = new Date().getMonth() >= 6 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
-        const [ev, tb] = await Promise.all([fetch('https://www.thesportsdb.com/api/v1/json/3/eventspastleague.php?id=4337').then(r => r.json()), fetch(`https://www.thesportsdb.com/api/v1/json/3/lookuptable.php?l=4337&s=${season}`).then(r => r.json())]);
-        const evs = (ev.events || []).filter(e => e.intHomeScore != null && e.intAwayScore != null).sort((a, b) => String(b.dateEvent).localeCompare(String(a.dateEvent))).slice(0, 4);
-        const rows = (tb.table || []).sort((a, b) => a.intRank - b.intRank).slice(0, 5);
-        if (!evs.length && !rows.length) throw new Error('leeg');
-        state.sport.matches = evs.map(e => ({ comp: 'ERE', st: 'post', home: abbr(e.strHomeTeam), away: abbr(e.strAwayTeam), score: `${e.intHomeScore}-${e.intAwayScore}`, status: 'EINDE' })); state.sport.hasLive = false;
-        if (rows.length) state.sport.table = rows.map(t => ({ pos: +t.intRank, team: abbr(t.strTeam), p: +t.intPlayed, pts: +t.intPoints }));
-        return 'TheSportsDB';
-    }
     const abbr = n => String(n).replace(/^(FC|SC|SV|AFC|NEC) /i, '').trim().slice(0, 3).toUpperCase();
+    const ymd = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    async function getJ(u) {
+        let err = '';
+        for (const t of [u, 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u), 'https://corsproxy.io/?url=' + encodeURIComponent(u)]) {
+            try { const r = await fetch(t); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } catch (e) { err = e.message || 'fout'; }
+        }
+        throw new Error(err);
+    }
     async function fetchSport() {
-        let src = '';
-        for (const f of [sportESPN, sportDB]) { try { src = await f(); break; } catch (e) {} }
-        mark('sport', !!src, src);
+        const errs = new Set(), src = [], S = state.sport; let ms = [], tb = [];
+        const base = 'https://site.api.espn.com/apis', lg = 'soccer/ned.1';
+        try {
+            const sb = await getJ(`${base}/site/v2/sports/${lg}/scoreboard?limit=200&dates=${ymd(new Date(Date.now() - 21 * 864e5))}-${ymd(new Date(Date.now() + 14 * 864e5))}`);
+            const evs = (sb.events || []).map(e => { const c = (e.competitions || [])[0] || {}, h = (c.competitors || []).find(x => x.homeAway === 'home'), a = (c.competitors || []).find(x => x.homeAway === 'away'); if (!h || !a) return null; const k = new Date(e.date), st = (e.status && e.status.type && e.status.type.state) || 'pre';
+                return { st, ts: k.getTime(), comp: 'ERE', home: abv(h.team), away: abv(a.team), score: st === 'pre' ? '-' : `${h.score}-${a.score}`, status: st === 'in' ? String(e.status.displayClock || (e.status.type && e.status.type.shortDetail) || 'LIVE') : st === 'post' ? 'EINDE' : (k.toDateString() === new Date().toDateString() ? hhmm(k) : `${String(k.getDate()).padStart(2, '0')}-${String(k.getMonth() + 1).padStart(2, '0')}`) }; }).filter(Boolean);
+            const lv = evs.filter(x => x.st === 'in'), up = evs.filter(x => x.st === 'pre').sort((a, b) => a.ts - b.ts), fin = evs.filter(x => x.st === 'post').sort((a, b) => b.ts - a.ts);
+            ms = lv.concat(fin.slice(0, 2), up.slice(0, 2)).slice(0, 4); if (ms.length) src.push('ESPN');
+        } catch (e) { errs.add('ESPN: ' + e.message); }
+        try {
+            const j = await getJ(`${base}/v2/sports/${lg}/standings`), en = (((j.children || [])[0] || {}).standings || {}).entries || [];
+            tb = en.map(e => { const g = n => ((e.stats || []).find(x => x.name === n) || {}).value; return { pos: g('rank') || 0, team: abv(e.team), p: g('gamesPlayed') || 0, pts: g('points') || 0 }; }).sort((a, b) => a.pos - b.pos).slice(0, 5); if (tb.length) src.push('ESPN stand');
+        } catch (e) { errs.add('ESPN: ' + e.message); }
+        if (!ms.length) {
+            try { const ev = await getJ('https://www.thesportsdb.com/api/v1/json/3/eventspastleague.php?id=4337');
+                ms = (ev.events || []).filter(e => e.intHomeScore != null && e.intAwayScore != null).sort((a, b) => String(b.dateEvent).localeCompare(String(a.dateEvent))).slice(0, 4).map(e => ({ comp: 'ERE', st: 'post', home: abbr(e.strHomeTeam), away: abbr(e.strAwayTeam), score: `${e.intHomeScore}-${e.intAwayScore}`, status: 'EINDE' })); if (ms.length) src.push('TheSportsDB'); } catch (e) { errs.add('TheSportsDB: ' + e.message); }
+        }
+        if (!tb.length) {
+            try { const y = new Date().getFullYear(), season = new Date().getMonth() >= 6 ? `${y}-${y + 1}` : `${y - 1}-${y}`, t = await getJ(`https://www.thesportsdb.com/api/v1/json/3/lookuptable.php?l=4337&s=${season}`);
+                tb = (t.table || []).sort((a, b) => a.intRank - b.intRank).slice(0, 5).map(x => ({ pos: +x.intRank, team: abbr(x.strTeam), p: +x.intPlayed, pts: +x.intPoints })); if (tb.length) src.push('TheSportsDB stand'); } catch (e) { errs.add('TheSportsDB: ' + e.message); }
+        }
+        if (ms.length) S.matches = ms; if (tb.length) S.table = tb;
+        S.hasLive = S.matches.some(x => x.st === 'in'); LV.sport.err = [...errs].join(' | ');
+        mark('sport', ms.length > 0 || tb.length > 0, src.join(' + '));
     }
     function schedSport() { fetchSport().then(() => setTimeout(schedSport, state.sport.hasLive ? 45000 : 300000)); }
 
@@ -1893,7 +1899,7 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;top:0;
             case 'p2000': { const i = state.p2000.items; return { t: 'P2000', h: i[0] ? i[0].type : '-', s: i[0] ? `${i[0].area} • ${i[0].ageMin} min geleden` : 'Geen meldingen', c: G.r, r: i.slice(0, 5).map(x => [`${x.type} • ${x.ageMin}m`, x.text]) }; }
             case 'news': { const n = state.news.items, it = n[state.news.idx % Math.max(1, n.length)] || { src: '', title: '-' }; return { t: `Nieuws • ${it.src}`, h: it.title, hs: true, s: `${(state.news.idx % Math.max(1, n.length)) + 1} / ${n.length}`, c: G.b, r: n.slice(0, 5).map(x => [x.src, x.title.slice(0, 48)]) }; }
             case 'sport': { const ms = state.sport.matches, m0 = ms.find(x => x.st === 'in') || ms.find(x => x.st === 'post') || ms[0], lv = ms.some(x => x.st === 'in');
-                return { t: lv ? 'Eredivisie • LIVE' : 'Eredivisie • wedstrijden', h: m0 ? (m0.st === 'pre' ? m0.status : m0.score) : '-', s: m0 ? `${m0.home} - ${m0.away}${m0.st === 'in' ? ' • ' + m0.status : ''}` : 'Geen wedstrijden deze week', c: lv ? G.r : G.g, r: ms.map(x => [`${x.home} - ${x.away}`, `${x.score} ${x.status}`]) }; }
+                return { t: lv ? 'Eredivisie • LIVE' : 'Eredivisie • wedstrijden', h: m0 ? (m0.st === 'pre' ? m0.status : m0.score) : '-', s: m0 ? `${m0.home} - ${m0.away}${m0.st === 'in' ? ' • ' + m0.status : ''}` : 'Geen wedstrijden gepland', c: lv ? G.r : G.g, r: ms.map(x => [`${x.home} - ${x.away}`, `${x.score} ${x.status}`]) }; }
             case 'table': return { t: 'Eredivisie • stand', h: state.sport.table[0] ? state.sport.table[0].team : '-', s: 'koploper', c: G.g, r: state.sport.table.map(x => [`${x.pos}. ${x.team}`, `${x.pts} pt • ${x.p} gesp.`]) };
             case 'f1': return { t: 'Formule 1', h: state.f1.nextLive ? `${Math.max(0, daysUntil(state.f1.nextRaceDate))} d` : '–', s: state.f1.nextLive ? `tot ${state.f1.nextRaceName}` : 'Kalender nog niet bekend', c: G.r, r: state.f1.drivers.slice(0, 5).map(d => [`${d.pos}. ${d.code}`, `${d.pts} pt`]) };
             case 'countdown': { const it = state.countdownText.split('\n').map(l => l.split(';')).map(([n, d]) => ({ n: (n || '').trim(), d: daysUntil(new Date((d || '').trim() + 'T00:00:00')) })).filter(x => x.n && x.d >= 0).sort((a, b) => a.d - b.d); return { t: 'Countdown', h: it[0] ? `${it[0].d}`: '-', s: it[0] ? `dagen tot ${it[0].n.toLowerCase()}` : '', c: G.y, r: it.slice(0, 5).map(x => [x.n, dag(x.d)]) }; }
@@ -1908,7 +1914,7 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;top:0;
     let gMode = 'cat', gBack = 'cat', gPage = 0, gLast = performance.now(), gFocus = null, gFocusAt = 0, gTap = false, gShow = false;
     const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
     function card(v, dense, span) {
-        if (!isLive(v)) { const k = VSRC[v], p = isPending(v); return `<div class="gc${dense ? ' dense' : ''}" data-v="${v}" style="--c:#f28b82;grid-column:span ${span}"><div class="gct"><i>${ICON[v] || ''}</i>${GLBL[v] || v}</div><div class="gh1">${p ? '…' : '⚠'}</div><div class="gs">${p ? 'Laden…' : 'Geen live data'}</div><div class="grows"><div class="gr"><span>Bron</span><span>${SRC[k][0]}</span></div><div class="gr"><span>Laatst live</span><span>${LV[k].t ? hhmm(new Date(LV[k].t)) : 'nog niet'}</span></div></div></div>`; }
+        if (!isLive(v)) { const k = VSRC[v], p = isPending(v); return `<div class="gc${dense ? ' dense' : ''}" data-v="${v}" style="--c:#f28b82;grid-column:span ${span}"><div class="gct"><i>${ICON[v] || ''}</i>${GLBL[v] || v}</div><div class="gh1">${p ? '…' : '⚠'}</div><div class="gs">${p ? 'Laden…' : 'Geen live data'}</div><div class="grows"><div class="gr"><span>Bron</span><span>${SRC[k][0]}</span></div><div class="gr"><span>Laatst live</span><span>${LV[k].t ? hhmm(new Date(LV[k].t)) : 'nog niet'}</span></div>${LV[k].err ? `<div class="gr stack"><span>Fout</span><span>${esc(LV[k].err)}</span></div>` : ''}</div></div>`; }
         const m = model(v), mx = m.bars ? Math.max(...m.bars.map(b => b[0]), 1) : 1, ic = v === 'weather' ? wIcon(state.weather.weatherCode) : ICON[v] || '';
         if (dense && v === 'stroom' && state.stroom.live) m.s = state.stroom.advice;
         let title = m.t, body;
