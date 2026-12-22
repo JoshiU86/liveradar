@@ -1735,7 +1735,7 @@
     };
     function startLive() {
         const every = (fn, ms) => { fn(); setInterval(fn, ms); };
-        every(() => fetchWeather(), 10 * 60e3); every(() => fetchP2000(), 60e3); every(() => fetchNews(), 10 * 60e3);
+        every(() => fetchWeather(), 10 * 60e3); every(() => fetchWeatherX(), 30 * 60e3); every(() => fetchP2000(), 60e3); every(() => fetchNews(), 10 * 60e3);
         every(() => { fetchF1Standings(); fetchF1NextRace(); }, 6 * 3600e3);
     }
     try { state.stroom.opslag = parseFloat(localStorage.getItem('led_opslag')) || 0.11; } catch (e) { state.stroom.opslag = 0.11; }
@@ -1795,7 +1795,7 @@
     }
     async function fetchSport() {
         const errs = new Set(), src = [], S = state.sport; let ms = [], tb = [];
-        const base = 'https://site.api.espn.com/apis', lg = 'soccer/ned.1';
+        const base = 'https://site.api.espn.com/apis', lg = 'soccer/' + GC.league;
         try {
             const sb = await getJ(`${base}/site/v2/sports/${lg}/scoreboard?limit=200&dates=${ymd(new Date(Date.now() - 21 * 864e5))}-${ymd(new Date(Date.now() + 14 * 864e5))}`);
             const evs = (sb.events || []).map(e => { const c = (e.competitions || [])[0] || {}, h = (c.competitors || []).find(x => x.homeAway === 'home'), a = (c.competitors || []).find(x => x.homeAway === 'away'); if (!h || !a) return null; const k = new Date(e.date), st = (e.status && e.status.type && e.status.type.state) || 'pre';
@@ -1808,11 +1808,11 @@
             tb = en.map(e => { const g = n => ((e.stats || []).find(x => x.name === n) || {}).value; return { pos: g('rank') || 0, team: abv(e.team), p: g('gamesPlayed') || 0, pts: g('points') || 0 }; }).sort((a, b) => a.pos - b.pos).slice(0, 5); if (tb.length) src.push('ESPN stand');
         } catch (e) { errs.add('ESPN: ' + e.message); }
         if (!ms.length) {
-            try { const ev = await getJ('https://www.thesportsdb.com/api/v1/json/3/eventspastleague.php?id=4337');
+            try { const ev = await getJ('https://www.thesportsdb.com/api/v1/json/3/eventspastleague.php?id=' + LGID());
                 ms = (ev.events || []).filter(e => e.intHomeScore != null && e.intAwayScore != null).sort((a, b) => String(b.dateEvent).localeCompare(String(a.dateEvent))).slice(0, 4).map(e => ({ comp: 'ERE', st: 'post', home: abbr(e.strHomeTeam), away: abbr(e.strAwayTeam), score: `${e.intHomeScore}-${e.intAwayScore}`, status: 'EINDE' })); if (ms.length) src.push('TheSportsDB'); } catch (e) { errs.add('TheSportsDB: ' + e.message); }
         }
         if (!tb.length) {
-            try { const y = new Date().getFullYear(), season = new Date().getMonth() >= 6 ? `${y}-${y + 1}` : `${y - 1}-${y}`, t = await getJ(`https://www.thesportsdb.com/api/v1/json/3/lookuptable.php?l=4337&s=${season}`);
+            try { const y = new Date().getFullYear(), season = new Date().getMonth() >= 6 ? `${y}-${y + 1}` : `${y - 1}-${y}`, t = await getJ(`https://www.thesportsdb.com/api/v1/json/3/lookuptable.php?l=${LGID()}&s=${season}`);
                 tb = (t.table || []).sort((a, b) => a.intRank - b.intRank).slice(0, 5).map(x => ({ pos: +x.intRank, team: abbr(x.strTeam), p: +x.intPlayed, pts: +x.intPoints })); if (tb.length) src.push('TheSportsDB stand'); } catch (e) { errs.add('TheSportsDB: ' + e.message); }
         }
         if (ms.length) S.matches = ms; if (tb.length) S.table = tb;
@@ -1853,21 +1853,21 @@
     };
 
     /* ---- Google-weergave ---- */
-    const fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap'; document.head.appendChild(fl);
+    const fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Atkinson+Hyperlegible:wght@400;700&display=swap'; document.head.appendChild(fl);
     const css = document.createElement('style');
     css.textContent = `:root{--g-bg:#131314;--g-card:#1e1f20;--g-hi:#2d2f31;--g-tx:#e8eaed;--g-sub:#b4b8bc;--g-line:#3a3c3f}
 body.g-light{--g-bg:#f0f4f9;--g-card:#fff;--g-hi:#e3e9f1;--g-tx:#1f1f1f;--g-sub:#5f6368;--g-line:#dde3ea}
 body.kiosk-active #enclosureContainer{max-width:min(97vw,calc(2 * (100vh - 130px)))!important}
 body.mode-google{overflow:hidden;background:var(--g-bg)}body.mode-google #enclosureContainer,body.mode-google #kioskFloatingControls{display:none!important}
-#gView{display:none;font-family:'Outfit','Inter',system-ui,sans-serif;color:var(--g-tx);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-body.mode-google #gView{display:flex;flex-direction:column;position:fixed;top:0;right:0;bottom:0;left:0;z-index:40;height:100vh;height:100dvh;box-sizing:border-box;background:var(--g-bg);gap:1.4vmin;padding:max(2.2vmin,env(safe-area-inset-top)) max(3vmin,env(safe-area-inset-right)) max(2.2vmin,env(safe-area-inset-bottom)) max(3vmin,env(safe-area-inset-left))}
-.gh{display:flex;justify-content:space-between;align-items:center;gap:2vmin;flex:none}.gh small{display:block;color:var(--g-sub);font-size:2.6vmin}.gh b{display:block;font-size:5vmin;font-weight:500;line-height:1.15}.gclock{font-size:11vmin;font-weight:300;line-height:1;letter-spacing:-.03em}
+#gView{display:none;font-family:var(--gf,'Outfit','Inter',system-ui,sans-serif);color:var(--g-tx);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+body.mode-google #gView{display:flex;flex-direction:column;position:fixed;top:0;right:0;bottom:0;left:0;z-index:40;height:100vh;height:100dvh;box-sizing:border-box;background:var(--g-bg);gap:1.4vmin;padding:max(calc(2.2vmin + var(--pad,0vmin)),env(safe-area-inset-top)) max(calc(3vmin + var(--pad,0vmin)),env(safe-area-inset-right)) max(calc(2.2vmin + var(--pad,0vmin)),env(safe-area-inset-bottom)) max(calc(3vmin + var(--pad,0vmin)),env(safe-area-inset-left))}
+.gh{display:flex;justify-content:space-between;align-items:center;gap:2vmin;flex:none}.gh small{display:block;color:var(--g-sub);font-size:calc(2.6vmin*var(--ts,1))}.gh b{display:block;font-size:calc(5vmin*var(--ts,1));font-weight:500;line-height:1.15}.gclock{font-size:calc(11vmin*var(--ts,1));font-weight:300;line-height:1;letter-spacing:-.03em}
 .gchips{display:flex;flex-wrap:wrap;gap:1vmin;flex:none}.gchips:empty{display:none}
 .gchip{min-height:44px;padding:0 1.15em;border:1px solid var(--g-line);background:transparent;color:var(--g-tx);border-radius:999px;font:500 2.6vmin 'Outfit',system-ui,sans-serif;white-space:nowrap;cursor:pointer}.gchip.on{background:var(--g-hi);border-color:transparent}.gchip.sm{min-height:38px;font-size:2.2vmin;padding:0 1em}.gchip.ic{margin-left:auto}.gchip.ic~.gchip.ic{margin-left:0}
 .ggrid{flex:1;min-height:0;display:grid;grid-template-columns:var(--tc,repeat(var(--cols,3),minmax(0,1fr)));grid-template-rows:repeat(var(--rows,1),minmax(0,1fr));gap:1.4vmin}
-.gc{--k:1;--c:#8ab4f8;container-type:size;background:var(--g-card);background:color-mix(in srgb,var(--c) 14%,var(--g-card));border-radius:clamp(16px,3.4vmin,30px);padding:2vmin 2.4vmin;display:flex;flex-direction:column;gap:.9vmin;overflow:hidden;min-height:0;box-sizing:border-box;cursor:pointer}.gc.dense{--k:.7}
+.gc{--k:var(--ts,1);--c:#8ab4f8;container-type:size;background:var(--g-card);background:color-mix(in srgb,var(--c) var(--tint,14%),var(--g-card));border-radius:clamp(16px,3.4vmin,30px);padding:2vmin 2.4vmin;display:flex;flex-direction:column;gap:.9vmin;overflow:hidden;min-height:0;box-sizing:border-box;cursor:pointer}.gc.dense{--k:calc(.7*var(--ts,1))}
 .gct{display:flex;align-items:center;gap:.5em;flex:none;color:var(--g-sub);font-size:calc(2.7vmin*var(--k));font-size:clamp(calc(2.7vmin*var(--k)),min(6.5cqh,4.2cqw),calc(4.2vmin*var(--k)))}.gct i{font-style:normal;font-size:1.25em}
-.gh1{flex:none;font-weight:500;color:var(--c);line-height:1.02;letter-spacing:-.02em;font-size:calc(11vmin*var(--k));font-size:clamp(calc(11vmin*var(--k)),min(34cqh,21cqw),calc(24vmin*var(--k)))}
+.gh1{flex:none;font-weight:500;color:var(--hero,var(--c));line-height:1.02;letter-spacing:-.02em;font-size:calc(11vmin*var(--k));font-size:clamp(min(calc(11vmin*var(--k)),30cqh),min(34cqh,21cqw),calc(24vmin*var(--k)))}
 .gs{flex:none;color:var(--g-sub);font-size:calc(3.2vmin*var(--k));font-size:clamp(calc(3.2vmin*var(--k)),min(9cqh,5.4cqw),calc(4.8vmin*var(--k)))}
 .gb{display:flex;align-items:flex-end;gap:3px;height:22%;min-height:3.5vmin;flex:none;margin:.2em 0}.gb i{flex:1;border-radius:4px;min-height:3px}.gc.dense .gb{display:none}
 .grows{flex:1;min-height:0;overflow:hidden;position:relative;display:flex;flex-direction:column}
@@ -1875,6 +1875,19 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;top:0;
 .gr span:first-child{color:var(--g-sub);white-space:nowrap}.gr span:last-child{min-width:0;text-align:right;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .gn{flex:none;border-top:1px solid var(--g-line);padding:.45em 0;line-height:1.25;font-size:calc(3.6vmin*var(--k));font-size:clamp(calc(3.6vmin*var(--k)),min(8.5cqh,5cqw),calc(5.6vmin*var(--k)))}.gn span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.gr.stack{flex-direction:column;gap:.1em}.gr.stack span:last-child{text-align:left}
 .gtop{display:flex;justify-content:space-between;align-items:center;gap:1em;flex:none}.gring{--p:50;width:calc(11vmin*var(--k));width:clamp(calc(9vmin*var(--k)),min(36cqh,28cqw),calc(18vmin*var(--k)));aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--g-line) 0);display:grid;place-items:center;flex:none}.gring span{width:78%;height:78%;border-radius:50%;background:var(--g-card);display:grid;place-items:center;font-weight:500;font-size:calc(3.8vmin*var(--k))}
+.gsrc{flex:none;display:flex;align-items:center;gap:.5em;color:var(--g-sub);font-size:calc(1.9vmin*var(--k));opacity:.85}.gsrc b{width:.7em;height:.7em;border-radius:50%;background:#f28b82;flex:none}.gsrc b.ok{background:#81c995}.gc.dense .gsrc{display:none}
+body.g-black{--g-bg:#000;--g-card:#0e0e10;--g-hi:#1d1d20;--g-tx:#f4f4f5;--g-sub:#b9bdc2;--g-line:#2b2d30}
+#gView.idle .gchips{display:none}
+.gset{position:absolute;top:0;right:0;bottom:0;left:0;z-index:5;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--g-bg);padding:0 2.2vmin 4vmin;font-size:clamp(1rem,2.4vmin,1.5rem)}
+.gset h2{font-size:1.6em;font-weight:500;margin:0 0 .6em}.gsec{background:var(--g-card);border-radius:22px;padding:1.4vmin 2.4vmin;margin-bottom:1.6vmin}.gsec h3{margin:.3em 0 .4em;font-size:1em;font-weight:600;color:var(--g-sub);text-transform:uppercase;letter-spacing:.08em}
+.gset-r{display:flex;justify-content:space-between;align-items:center;gap:1.5em;padding:.6em 0;border-top:1px solid var(--g-line)}.gset-r small{display:block;color:var(--g-sub);font-size:.8em}.gset-r>span{flex:1}
+.gset input,.gset select,.gset textarea{background:var(--g-hi);color:var(--g-tx);border:1px solid var(--g-line);border-radius:12px;padding:.5em .8em;font:inherit;max-width:55%}.gset input[type=checkbox]{width:1.5em;height:1.5em;max-width:none;accent-color:#8ab4f8}.gset input[type=range]{padding:0;width:40%;accent-color:#8ab4f8}.gset textarea{width:55%;min-height:5em}
+.gset output{min-width:3em;text-align:right;color:var(--g-sub)}.gset table{width:100%;border-collapse:collapse}.gset td,.gset th{padding:.45em .3em;text-align:center;border-top:1px solid var(--g-line)}.gset td:first-child{text-align:left}.gset th input{width:100%;max-width:none;text-align:center;padding:.4em .3em}
+.gsrcl div{display:flex;gap:.8em;align-items:center;padding:.4em 0;border-top:1px solid var(--g-line)}.gsrcl b{width:.8em;height:.8em;border-radius:50%;background:#f28b82;flex:none}.gsrcl b.ok{background:#81c995}.gsrcl i{font-style:normal;color:var(--g-sub);font-size:.85em}
+.gbtns{display:flex;gap:1vmin;flex-wrap:wrap;margin-top:1vmin}
+.gset *{box-sizing:border-box}.gset table{table-layout:fixed}.gset td:first-child{width:26%}
+.gset-h{position:sticky;top:0;z-index:3;display:flex;justify-content:space-between;align-items:center;background:var(--g-bg);padding:1.4vmin 0}.gset-h h2{margin:0}
+.gdays{flex:none;display:flex;justify-content:space-between;gap:1vmin;padding:.5em 0;border-top:1px solid var(--g-line);font-size:calc(2.6vmin*var(--k));font-size:clamp(calc(2.6vmin*var(--k)),min(6.5cqh,4cqw),calc(4vmin*var(--k)))}.gdays div{flex:1;display:flex;flex-direction:column;align-items:center;gap:.05em}.gdays small{color:var(--g-sub);font-size:.8em}.gdays i{font-style:normal;font-size:1.3em}.gdays b{font-weight:500}.gc.dense .gdays{display:none}
 .gfoot{display:flex;flex-wrap:wrap;gap:0 2.4vmin;flex:none;color:var(--g-sub);font-size:clamp(.8rem,1.9vmin,1.1rem)}.gfoot b{display:inline-block;width:1.2vmin;height:1.2vmin;min-width:8px;min-height:8px;border-radius:50%;margin-right:.7vmin;background:#f28b82}.gfoot b.ok{background:#81c995}.gbar{height:.7vmin;border-radius:9px;background:var(--g-line);flex:none;overflow:hidden}.gbar i{display:block;height:100%;width:0;background:var(--g-tx);opacity:.45;transition:width 1s linear}`;
     document.head.appendChild(css);
     const gv = document.createElement('div'); gv.id = 'gView'; $('enclosureContainer').after(gv);
@@ -1887,20 +1900,24 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;top:0;
         const w = state.weather, S = state.stroom, now = new Date(), G = { b: '#8ab4f8', r: '#f28b82', y: '#fdd663', g: '#81c995' };
         const wl = weatherCodeLabel(w.weatherCode).toLowerCase();
         switch (v) {
-            case 'weather': return { t: 'Weer', h: `${Math.round(w.tempC)}°`, s: `${wl} • ${Math.round(w.minTempC)}° / ${Math.round(w.maxTempC)}°`, c: G.b, r: [['Wind', `${w.windKmh} km/u`], ['Luchtvochtigheid', `${w.humidity}%`], ['Kans op regen', `${w.precipProb}%`]] };
+            case 'weather': { const x = w.x, DAY = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'], rows = [];
+                if (x) rows.push(['Gevoelstemperatuur', `${Math.round(x.feels)}°`]);
+                rows.push(['Wind', `${w.windKmh} km/u${x ? ' • stoten ' + Math.round(x.gust) : ''}`], ['Regenkans', `${w.precipProb}%`], ['Luchtvochtigheid', `${w.humidity}%`]);
+                if (x && x.uv != null) rows.push(['UV-index', Math.round(x.uv)]);
+                return { t: 'Weer', h: `${Math.round(w.tempC)}°`, s: `${wl} • ${Math.round(w.minTempC)}° / ${Math.round(w.maxTempC)}°`, c: G.b, r: rows, days: x ? x.days.slice(1, 6).map(d => ({ n: DAY[d.d.getDay()], i: wIcon(d.code), hi: Math.round(d.max), lo: Math.round(d.min) })) : null }; }
             case 'rain': return { t: 'Regen', h: `${w.precipProb}%`, s: w.rain2h ? (wet() ? 'Regen verwacht binnen 2 uur' : 'Droog de komende 2 uur') : 'kans op regen nu', c: G.b, bars: w.hourlyRain.map(x => [x, '#8ab4f8']), r: [['Komende 12 uur', `max ${Math.max(...w.hourlyRain)}%`]] };
             case 'wandel': { const sc = score(); return { t: 'Wandelen • Veluwe', ring: score() * 10, h: sc.toFixed(1), s: sc >= 7.5 ? 'Prima wandelweer' : sc >= 5 ? 'Redelijk weer' : 'Liever binnen blijven', c: sc >= 7 ? G.g : sc >= 5 ? G.y : G.r, r: [['Temperatuur', `${Math.round(w.tempC)}°C`], ['Wind', `${w.windKmh} km/u`], ['Daglicht tot', w.sunset], ['Wild', state.wandel.wildNote]] }; }
             case 'afval': { const it = getAfvalDisplayItems(); return { t: 'Afvalkalender', h: it[0] ? dag(it[0].days) : 'Geen data', hs: !!it[0], s: it[0] ? it[0].type : 'Vul het schema in bij instellingen', c: G.g, r: it.slice(0, 5).map(i => [i.type, dag(i.days)]) }; }
             case 'stroom': {
                 if (!S.live) return { t: 'Stroomprijs', h: 'Geen live prijs', hs: true, s: S.source || 'Bron niet bereikbaar', c: G.r, r: [] };
-                const vc = S.verdict === 'GUNSTIG' ? G.g : S.verdict === 'DUUR' ? G.r : G.y;
-                return { t: 'Stroomprijs • live', h: eur(S.priceKwh), s: `${S.verdict.toLowerCase()} • per kWh`, c: vc, bars: S.hours.map(h => [h.p, h.p <= S.lo ? G.g : h.p >= S.hi ? G.r : G.y]), r: [['Advies', S.advice], ['Gunstig', S.gunstig.length ? S.gunstig.map(w => fmtW(w) + 'u').join(' · ') : '-'], ['Duur', S.duur.length ? S.duur.map(w => fmtW(w) + 'u').join(' · ') : '-']] };
+                const vc = S.verdict === 'GUNSTIG' ? G.g : S.verdict === 'DUUR' ? G.r : G.y, ap = applRows(S);
+                return { t: 'Stroomprijs • live', h: eur(S.priceKwh), s: `${S.verdict.toLowerCase()} • per kWh`, c: vc, bars: S.hours.map(h => [h.p, h.p <= S.lo ? G.g : h.p >= S.hi ? G.r : G.y]), r: [['Advies', S.advice], ['Gunstig', S.gunstig.length ? S.gunstig.map(w => fmtW(w) + 'u').join(' · ') : '-'], ['Duur', S.duur.length ? S.duur.map(w => fmtW(w) + 'u').join(' · ') : '-']].reduce((a, r, n) => { a.push(r); if (n === 1) ap.slice(0, 1).forEach(x => a.push(x)); if (n === 2) ap.slice(1).forEach(x => a.push(x)); return a; }, []) };
             }
             case 'p2000': { const i = state.p2000.items; return { t: 'P2000', h: i[0] ? i[0].type : '-', s: i[0] ? `${i[0].area} • ${i[0].ageMin} min geleden` : 'Geen meldingen', c: G.r, r: i.slice(0, 5).map(x => [`${x.type} • ${x.ageMin}m`, x.text]) }; }
             case 'news': { const n = state.news.items, it = n[state.news.idx % Math.max(1, n.length)] || { src: '', title: '-' }; return { t: `Nieuws • ${it.src}`, h: it.title, hs: true, s: `${(state.news.idx % Math.max(1, n.length)) + 1} / ${n.length}`, c: G.b, r: n.slice(0, 5).map(x => [x.src, x.title.slice(0, 48)]) }; }
             case 'sport': { const ms = state.sport.matches, m0 = ms.find(x => x.st === 'in') || ms.find(x => x.st === 'post') || ms[0], lv = ms.some(x => x.st === 'in');
-                return { t: lv ? 'Eredivisie • LIVE' : 'Eredivisie • wedstrijden', h: m0 ? (m0.st === 'pre' ? m0.status : m0.score) : '-', s: m0 ? `${m0.home} - ${m0.away}${m0.st === 'in' ? ' • ' + m0.status : ''}` : 'Geen wedstrijden gepland', c: lv ? G.r : G.g, r: ms.map(x => [`${x.home} - ${x.away}`, `${x.score} ${x.status}`]) }; }
-            case 'table': return { t: 'Eredivisie • stand', h: state.sport.table[0] ? state.sport.table[0].team : '-', s: 'koploper', c: G.g, r: state.sport.table.map(x => [`${x.pos}. ${x.team}`, `${x.pts} pt • ${x.p} gesp.`]) };
+                return { t: lv ? LGL() + ' • LIVE' : LGL() + ' • wedstrijden', h: m0 ? (m0.st === 'pre' ? m0.status : m0.score) : '-', s: m0 ? `${m0.home} - ${m0.away}${m0.st === 'in' ? ' • ' + m0.status : ''}` : 'Geen wedstrijden gepland', c: lv ? G.r : G.g, r: ms.map(x => [`${x.home} - ${x.away}`, `${x.score} ${x.status}`]) }; }
+            case 'table': return { t: LGL() + ' • stand', h: state.sport.table[0] ? state.sport.table[0].team : '-', s: 'koploper', c: G.g, r: state.sport.table.map(x => [`${x.pos}. ${x.team}`, `${x.pts} pt • ${x.p} gesp.`]) };
             case 'f1': return { t: 'Formule 1', h: state.f1.nextLive ? `${Math.max(0, daysUntil(state.f1.nextRaceDate))} d` : '–', s: state.f1.nextLive ? `tot ${state.f1.nextRaceName}` : 'Kalender nog niet bekend', c: G.r, r: state.f1.drivers.slice(0, 5).map(d => [`${d.pos}. ${d.code}`, `${d.pts} pt`]) };
             case 'countdown': { const it = state.countdownText.split('\n').map(l => l.split(';')).map(([n, d]) => ({ n: (n || '').trim(), d: daysUntil(new Date((d || '').trim() + 'T00:00:00')) })).filter(x => x.n && x.d >= 0).sort((a, b) => a.d - b.d); return { t: 'Countdown', h: it[0] ? `${it[0].d}`: '-', s: it[0] ? `dagen tot ${it[0].n.toLowerCase()}` : '', c: G.y, r: it.slice(0, 5).map(x => [x.n, dag(x.d)]) }; }
             default: return { t: 'Apeldoorn', h: hhmm(now), s: now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }), c: G.y, r: [['Weer', `${Math.round(w.tempC)}° • ${wl}`], ['Zon op / onder', `${w.sunrise} / ${w.sunset}`], ['Wind', `${w.windKmh} km/u`]] };
@@ -1910,12 +1927,32 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;top:0;
     const GLBL = { weather: 'Weer', rain: 'Regen', wandel: 'Wandelen', stroom: 'Stroom', countdown: 'Countdown', sport: 'Uitslagen', table: 'Stand', f1: 'F1', news: 'Nieuws', p2000: 'P2000' };
     const GALL = ['weather', 'rain', 'wandel', 'stroom', 'countdown', 'sport', 'table', 'f1', 'news', 'p2000'];
     const wIcon = c => c === 0 ? '☀️' : c <= 3 ? '⛅' : c <= 48 ? '🌫️' : c <= 67 ? '🌧️' : c <= 77 ? '🌨️' : c <= 82 ? '🌦️' : '⛈️';
-    const GPAGES = [{ l: 'Thuis', v: ['weather', 'stroom', 'countdown'] }, { l: 'Sport', v: ['sport', 'table', 'f1'] }, { l: 'Weer', v: ['rain', 'wandel'] }, { l: 'Nieuws', v: ['news', 'p2000'], tc: '2fr 1fr' }];
-    let gMode = 'cat', gBack = 'cat', gPage = 0, gLast = performance.now(), gFocus = null, gFocusAt = 0, gTap = false, gShow = false;
+    const LEAGUES = [{ v: 'ned.1', l: 'Eredivisie', id: 4337 }, { v: 'eng.1', l: 'Premier League', id: 4328 }, { v: 'ger.1', l: 'Bundesliga', id: 4331 }, { v: 'esp.1', l: 'La Liga', id: 4335 }, { v: 'ita.1', l: 'Serie A', id: 4332 }, { v: 'fra.1', l: 'Ligue 1', id: 4334 }, { v: 'uefa.champions', l: 'Champions League', id: 4480 }];
+    const FONTS = { outfit: "'Outfit','Inter',system-ui,sans-serif", atkinson: "'Atkinson Hyperlegible','Inter',system-ui,sans-serif", system: "-apple-system,'SF Pro Display',system-ui,sans-serif" };
+    const GDEF = { theme: 'dark', ts: 1, font: 'outfit', tint: 14, hero: 'color', pad: 0, seconds: false, name: '', hide: true, showSrc: true, interval: 20, league: 'ned.1', loc: null,
+        appl: 'Wasmachine;1\nDroger;2.5\nAuto laden;10', pages: [{ l: 'Thuis', v: ['weather', 'stroom', 'countdown'] }, { l: 'Sport', v: ['sport', 'table', 'f1'] }, { l: 'Weer', v: ['rain', 'wandel'] }, { l: 'Nieuws', v: ['news', 'p2000'] }] };
+    let GC; try { GC = Object.assign({}, GDEF, JSON.parse(localStorage.getItem('led_gcfg') || '{}')); if (!localStorage.getItem('led_gcfg') && localStorage.getItem('led_g_theme') === 'light') GC.theme = 'light'; } catch (e) { GC = Object.assign({}, GDEF); }
+    const saveGC = () => { try { localStorage.setItem('led_gcfg', JSON.stringify(GC)); } catch (e) {} };
+    const LG = () => LEAGUES.find(x => x.v === GC.league) || LEAGUES[0], LGL = () => LG().l, LGID = () => LG().id;
+    const pages = () => GC.pages.filter(p => p.v.length);
+    function applyCfg() {
+        const b = document.body, st = gv.style; b.classList.remove('g-light', 'g-black');
+        const th = GC.theme === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : GC.theme;
+        if (th === 'light') b.classList.add('g-light'); if (th === 'black') b.classList.add('g-black');
+        st.setProperty('--ts', GC.ts); st.setProperty('--tint', GC.tint + '%'); st.setProperty('--gf', FONTS[GC.font] || FONTS.outfit); st.setProperty('--pad', GC.pad + 'vmin');
+        if (GC.hero === 'white') st.setProperty('--hero', 'var(--g-tx)'); else st.removeProperty('--hero');
+        state.cycleIntervalSec = GC.interval;
+    }
+    const applRows = S => GC.appl.split('\n').map(l => l.split(';')).filter(a => a[0] && parseFloat(String(a[1]).replace(',', '.')) > 0).slice(0, 4).map(a => { const kw = parseFloat(String(a[1]).replace(',', '.')); return [a[0].trim(), `${eur(S.priceKwh * kw)} → ${eur(S.cheap.p * kw)}`]; });
+    async function fetchWeatherX() {
+        try { const L = state.location, j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lon}&current=apparent_temperature,wind_gusts_10m,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=6&timezone=auto`)).json(), d = j.daily;
+            state.weather.x = { feels: j.current.apparent_temperature, gust: j.current.wind_gusts_10m, uv: j.current.uv_index, days: d.time.map((t, i) => ({ d: new Date(t + 'T12:00:00'), code: d.weather_code[i], max: d.temperature_2m_max[i], min: d.temperature_2m_min[i], pop: d.precipitation_probability_max[i] })) }; } catch (e) {}
+    }
     const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    let gMode = 'cat', gBack = 'cat', gPage = 0, gLast = performance.now(), gFocus = null, gFocusAt = 0, gTap = false, gShow = false, gSet = false, gAct = performance.now(), gWasIdle = false;
     function card(v, dense, span) {
         if (!isLive(v)) { const k = VSRC[v], p = isPending(v); return `<div class="gc${dense ? ' dense' : ''}" data-v="${v}" style="--c:#f28b82;grid-column:span ${span}"><div class="gct"><i>${ICON[v] || ''}</i>${GLBL[v] || v}</div><div class="gh1">${p ? '…' : '⚠'}</div><div class="gs">${p ? 'Laden…' : 'Geen live data'}</div><div class="grows"><div class="gr"><span>Bron</span><span>${SRC[k][0]}</span></div><div class="gr"><span>Laatst live</span><span>${LV[k].t ? hhmm(new Date(LV[k].t)) : 'nog niet'}</span></div>${LV[k].err ? `<div class="gr stack"><span>Fout</span><span>${esc(LV[k].err)}</span></div>` : ''}</div></div>`; }
-        const m = model(v), mx = m.bars ? Math.max(...m.bars.map(b => b[0]), 1) : 1, ic = v === 'weather' ? wIcon(state.weather.weatherCode) : ICON[v] || '';
+        const m = model(v), mx = m.bars ? Math.max(...m.bars.map(b => b[0]), 1) : 1, ic = v === 'weather' ? wIcon(state.weather.weatherCode) : ICON[v] || '', k = VSRC[v];
         if (dense && v === 'stroom' && state.stroom.live) m.s = state.stroom.advice;
         let title = m.t, body;
         if (v === 'news') {
@@ -1925,32 +1962,72 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;top:0;
             const hero = `<div class="gh1">${m.h}</div>`;
             const top = m.ring ? `<div class="gtop"><div>${hero}<div class="gs">${m.s}</div></div><div class="gring" style="--p:${m.ring}"><span>/10</span></div></div>` : `${hero}<div class="gs">${m.s}</div>`;
             const bars = m.bars ? `<div class="gb">${m.bars.map(b => `<i style="height:${Math.max(4, Math.round(Math.max(0, b[0]) / mx * 100))}%;background:${b[1]}"></i>`).join('')}</div>` : '';
-            body = `${top}${bars}<div class="grows">${(m.r || []).map(r => `<div class="gr${String(r[0]).length + String(r[1]).length > (dense ? 16 : 24) ? ' stack' : ''}"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div>`;
+            const days = m.days ? `<div class="gdays">${m.days.map(d => `<div><small>${d.n}</small><i>${d.i}</i><b>${d.hi}°</b><small>${d.lo}°</small></div>`).join('')}</div>` : '';
+            body = `${top}${bars}${days}<div class="grows">${(m.r || []).map(r => `<div class="gr${String(r[0]).length + String(r[1]).length > (dense ? 16 : 24) ? ' stack' : ''}"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div>`;
         }
-        return `<div class="gc${dense ? ' dense' : ''}" data-v="${v}" style="--c:${m.c || '#8ab4f8'};grid-column:span ${span}"><div class="gct"><i>${ic}</i>${title}</div>${body}</div>`;
+        const src = GC.showSrc && k && LV[k].t ? `<div class="gsrc"><b class="${fresh(k) ? 'ok' : ''}"></b>${esc(LV[k].src || SRC[k][0])} · ${hhmm(new Date(LV[k].t))}</div>` : '';
+        return `<div class="gc${dense ? ' dense' : ''}" data-v="${v}" style="--c:${m.c || '#8ab4f8'};grid-column:span ${span}"><div class="gct"><i>${ic}</i>${title}</div>${body}${src}</div>`;
     }
-    function fit() { document.querySelectorAll('#g_g .grows').forEach(c => { const k = [...c.children]; k.forEach(x => { x.style.display = ''; }); k.forEach(x => { if (x.offsetTop + x.offsetHeight > c.clientHeight + 1) x.style.display = 'none'; }); }); }
+    function fit() { document.querySelectorAll('#g_g .gc').forEach(c => { const lim = c.clientHeight - (parseFloat(getComputedStyle(c).paddingBottom) || 0); c.querySelectorAll('.gdays,.gsrc').forEach(e => { e.style.display = ''; }); c.querySelectorAll('.gdays,.gsrc').forEach(e => { if (e.offsetTop + e.offsetHeight > lim + 1) e.style.display = 'none'; }); });
+        document.querySelectorAll('#g_g .grows').forEach(c => { const k = [...c.children]; k.forEach(x => { x.style.display = ''; }); k.forEach(x => { if (x.offsetTop + x.offsetHeight > c.clientHeight + 1) x.style.display = 'none'; }); }); }
     function renderG() {
         if (!document.body.classList.contains('mode-google')) return;
-        const now = new Date(), hr = now.getHours(), w = state.weather, t = performance.now(), sec = state.cycleIntervalSec || 20;
+        const now = new Date(), hr = now.getHours(), w = state.weather, t = performance.now(), sec = GC.interval || 20, PG = pages();
+        if (gPage >= PG.length) gPage = 0;
         if (gMode === 'one' && gTap && t - gFocusAt > 45000) { gMode = gBack; gTap = false; }
-        if (state.autoCycle && gMode === 'cat' && t - gLast >= sec * 1000) { gPage = (gPage + 1) % GPAGES.length; gLast = t; }
-        const greet = hr < 6 ? 'Goedenacht' : hr < 12 ? 'Goedemorgen' : hr < 18 ? 'Goedemiddag' : 'Goedenavond';
-        put('g_h', `<div><small>${now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })} · ${isLive('weather') ? wIcon(w.weatherCode) + ' ' + Math.round(w.tempC) + '° ' : ''}${state.location.name.split(' ')[0]}</small><b>${greet}</b></div><div class="gclock">${hhmm(now)}</div>`);
-        put('g_c', GPAGES.map((p, i) => `<button class="gchip${gMode === 'cat' && i === gPage ? ' on' : ''}" data-g="${i}">${p.l}</button>`).join('') + `<button class="gchip${gMode === 'all' ? ' on' : ''}" data-a="all">Alles</button><button class="gchip${gShow || gMode === 'one' ? ' on' : ''}" data-a="screens">Schermen ▾</button>` + (gMode === 'one' ? '<button class="gchip on" data-a="back">← Terug</button>' : '') + `<button class="gchip ic" data-a="pause">${state.autoCycle ? '⏸' : '▶'}</button><button class="gchip" data-a="theme">${document.body.classList.contains('g-light') ? '🌙' : '☀'}</button><button class="gchip" data-a="fs">⛶</button><button class="gchip" data-a="mode">◐</button>`);
+        if (state.autoCycle && gMode === 'cat' && !gSet && t - gLast >= sec * 1000) { gPage = (gPage + 1) % Math.max(1, PG.length); gLast = t; }
+        gv.classList.toggle('idle', !!GC.hide && !gSet && t - gAct > 20000);
+        const greet = (hr < 6 ? 'Goedenacht' : hr < 12 ? 'Goedemorgen' : hr < 18 ? 'Goedemiddag' : 'Goedenavond') + (GC.name ? ', ' + esc(GC.name) : '');
+        const clock = GC.seconds ? now.toLocaleTimeString('nl-NL') : hhmm(now);
+        put('g_h', `<div><small>${now.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })} · ${isLive('weather') ? wIcon(w.weatherCode) + ' ' + Math.round(w.tempC) + '° ' : ''}${state.location.name.split(' ')[0]}</small><b>${greet}</b></div><div class="gclock">${clock}</div>`);
+        put('g_c', PG.map((p, i) => `<button class="gchip${gMode === 'cat' && i === gPage ? ' on' : ''}" data-g="${i}">${esc(p.l)}</button>`).join('') + `<button class="gchip${gMode === 'all' ? ' on' : ''}" data-a="all">Alles</button><button class="gchip${gShow || gMode === 'one' ? ' on' : ''}" data-a="screens">Schermen ▾</button>` + (gMode === 'one' ? '<button class="gchip on" data-a="back">← Terug</button>' : '') + `<button class="gchip ic" data-a="pause">${state.autoCycle ? '⏸' : '▶'}</button><button class="gchip" data-a="theme" title="Thema">◑</button><button class="gchip" data-a="fs" title="Volledig scherm">⛶</button><button class="gchip" data-a="settings" title="Instellingen">⚙</button><button class="gchip" data-a="mode" title="Dot matrix">◐</button>`);
         put('g_s', gShow ? GALL.map(v => `<button class="gchip sm${gMode === 'one' && gFocus === v ? ' on' : ''}" data-s="${v}">${ICON[v]} ${GLBL[v]}</button>`).join('') : '');
         const land = innerWidth >= innerHeight * 1.1; let vs, cols, tc = '';
         if (gMode === 'one') { vs = [gFocus || 'weather']; cols = 1; }
         else if (gMode === 'all') { vs = GALL; cols = land ? 5 : 2; }
-        else { const pg = GPAGES[gPage]; vs = pg.v; cols = vs.length === 1 ? 1 : land ? (vs.length <= 3 ? vs.length : Math.ceil(vs.length / 2)) : (vs.length <= 2 ? 1 : 2); if (land && pg.tc) tc = pg.tc; }
+        else { vs = (PG[gPage] || { v: ['weather'] }).v; cols = vs.length === 1 ? 1 : land ? (vs.length <= 3 ? vs.length : Math.ceil(vs.length / 2)) : (vs.length <= 2 ? 1 : 2); if (land && vs.length === 2 && vs.includes('news')) tc = vs[0] === 'news' ? '2fr 1fr' : '1fr 2fr'; }
         const n = vs.length, g = $('g_g');
         g.style.setProperty('--cols', cols); g.style.setProperty('--rows', Math.ceil(n / cols)); g.style.setProperty('--tc', tc);
         put('g_g', vs.map((v, i) => card(v, gMode === 'all', i === n - 1 && n % cols ? cols - (n % cols) + 1 : 1)).join(''));
         fit();
         put('g_f', Object.keys(SRC).map(k => { const ok = k === 'stroom' ? isLive('stroom') : fresh(k); return `<span><b class="${ok ? 'ok' : ''}"></b>${SRC[k][0]} ${LV[k].t ? hhmm(new Date(LV[k].t)) : (LV[k].tried ? 'offline' : '…')}</span>`; }).join(''));
-        $('g_p').style.width = (state.autoCycle && gMode === 'cat' ? Math.min(100, (t - gLast) / (sec * 10)) : 0) + '%';
+        $('g_p').style.width = (state.autoCycle && gMode === 'cat' && !gSet ? Math.min(100, (t - gLast) / (sec * 10)) : 0) + '%';
     }
+    /* ---- Instellingen ---- */
+    const srcList = () => Object.keys(SRC).map(k => { const ok = k === 'stroom' ? isLive('stroom') : fresh(k); return `<div><b class="${ok ? 'ok' : ''}"></b><span style="flex:1">${SRC[k][0]} <i>${esc(LV[k].src || '')}</i></span><i>${LV[k].t ? hhmm(new Date(LV[k].t)) : (LV[k].tried ? 'offline' : '…')}</i>${LV[k].err ? `<i style="color:#f28b82">${esc(LV[k].err)}</i>` : ''}</div>`; }).join('');
+    function drawer() {
+        const o = (v, l, c) => `<option value="${v}"${v === c ? ' selected' : ''}>${l}</option>`, row = (l, c, h) => `<label class="gset-r"><span>${l}${h ? `<small>${h}</small>` : ''}</span>${c}</label>`;
+        const rng = (k, a, b, st, v, u) => `<input type="range" data-c="${k}" min="${a}" max="${b}" step="${st}" value="${v}"><output>${v}${u || ''}</output>`, chk = (k, v) => `<input type="checkbox" data-c="${k}"${v ? ' checked' : ''}>`;
+        const matrix = `<table><tr><th></th>${GC.pages.map((p, i) => `<th><input data-pn="${i}" value="${esc(p.l)}"></th>`).join('')}</tr>${GALL.map(v => `<tr><td>${ICON[v]} ${GLBL[v]}</td>${GC.pages.map((p, i) => `<td><input type="checkbox" data-pc="${i}|${v}"${p.v.includes(v) ? ' checked' : ''}></td>`).join('')}</tr>`).join('')}</table>`;
+        return `<div class="gset-h"><h2>Instellingen</h2><button class="gchip on" data-a="close">Klaar</button></div>
+<div class="gsec"><h3>Weergave</h3>${row('Thema', `<select data-c="theme">${o('dark', 'Donker', GC.theme)}${o('black', 'Zwart (OLED)', GC.theme)}${o('light', 'Licht', GC.theme)}${o('auto', 'Automatisch', GC.theme)}</select>`)}${row('Tekstgrootte', rng('ts', .8, 1.6, .05, GC.ts, '×'), 'Voor lezen van veraf: zet hoger')}${row('Lettertype', `<select data-c="font">${o('outfit', 'Outfit (modern)', GC.font)}${o('atkinson', 'Atkinson Hyperlegible (best leesbaar)', GC.font)}${o('system', 'Systeem', GC.font)}</select>`)}${row('Kaartkleur', rng('tint', 0, 30, 1, GC.tint, '%'), '0 = neutrale kaarten')}${row('Grote cijfers', `<select data-c="hero">${o('color', 'Kleur per categorie', GC.hero)}${o('white', 'Wit (hoog contrast)', GC.hero)}</select>`)}${row('Schermrand', rng('pad', 0, 6, .5, GC.pad, ''), 'Extra marge voor tv-overscan')}${row('Klok met seconden', chk('seconds', GC.seconds))}${row('Naam in begroeting', `<input data-c="name" value="${esc(GC.name)}" placeholder="optioneel">`)}${row('Bron en tijd op elke kaart', chk('showSrc', GC.showSrc))}</div>
+<div class="gsec"><h3>Pagina's en kaarten</h3>${row('Wisselinterval', `<input type="number" data-c="interval" min="5" max="300" value="${GC.interval}"> s`)}${row('Bediening na 20 s verbergen', chk('hide', GC.hide), 'Tik om weer te tonen')}<div style="margin-top:1vmin">${matrix}</div></div>
+<div class="gsec"><h3>Gegevens</h3>${row('Plaats', `<input id="gs_loc" value="${esc(state.location.name)}"><button class="gchip sm" data-a="geo">Zoek</button>`, 'Weer, regen en zon volgen deze plaats')}${row('Competitie', `<select data-c="league">${LEAGUES.map(l => o(l.v, l.l, GC.league)).join('')}</select>`)}${row('Nieuws', `<select data-c="newsSource">${o('nos', 'NOS Nieuws', state.news.source)}${o('sport', 'NOS Sport', state.news.source)}</select>`)}${row('P2000-regio', `<input data-c="p2000Feed" value="${esc(state.p2000.feed || 'city/apeldoorn')}">`, 'bijv. city/apeldoorn of province/gelderland')}${row('Stroomopslag per kWh', `<input type="number" step="0.01" data-c="opslag" value="${state.stroom.opslag}">`, 'Excl. btw: energiebelasting + leverancier')}${row('Stroom-voorbeelden', `<textarea data-c="appl">${esc(GC.appl)}</textarea>`, 'Per regel: naam;kWh')}</div>
+<div class="gsec"><h3>Bronnen</h3><div class="gsrcl" id="gs_src">${srcList()}</div><div class="gbtns"><button class="gchip" data-a="refresh">↻ Nu verversen</button></div></div>
+<div class="gbtns"><button class="gchip on" data-a="close">Klaar</button><button class="gchip" data-a="reset">Standaard herstellen</button></div>`;
+    }
+    function openSet() { gSet = true; let el = $('g_set'); if (!el) { el = document.createElement('div'); el.id = 'g_set'; el.className = 'gset'; gv.appendChild(el); } el.innerHTML = drawer(); }
+    function closeSet() { gSet = false; const el = $('g_set'); if (el) el.remove(); gLast = performance.now(); renderG(); }
+    function setC(el) {
+        const k = el.dataset.c, v = el.type === 'checkbox' ? el.checked : (el.type === 'range' || el.type === 'number') ? parseFloat(el.value) : el.value;
+        if (el.type === 'range') { const out = el.parentElement.querySelector('output'); if (out) out.textContent = v + (k === 'tint' ? '%' : k === 'ts' ? '×' : ''); }
+        const ms = typeof saveState === 'function' ? saveState : () => {};
+        if (k === 'opslag') { state.stroom.opslag = v || 0; try { localStorage.setItem('led_opslag', v); } catch (e) {} fetchStroom(); return; }
+        if (k === 'newsSource') { state.news.source = v; ms(); fetchNews(); return; }
+        if (k === 'p2000Feed') { state.p2000.feed = String(v).trim(); ms(); fetchP2000(); return; }
+        GC[k] = v; if (k === 'league') { state.sport.matches = []; state.sport.table = []; fetchSport(); }
+        saveGC(); applyCfg(); renderG();
+    }
+    async function geo() {
+        const q = ($('gs_loc') || {}).value; if (!q) return;
+        try { const j = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=nl&format=json`)).json(), r = (j.results || [])[0]; if (!r) throw new Error('niet gevonden');
+            GC.loc = { name: r.name, lat: r.latitude, lon: r.longitude }; Object.assign(state.location, GC.loc); saveGC(); fetchWeather(); fetchWeatherX(); fetchRain(); $('gs_loc').value = r.name; }
+        catch (e) { $('gs_loc').value = 'Niet gevonden: ' + q; }
+    }
+    gv.addEventListener('change', e => { const t = e.target; if (t.dataset.c) setC(t); else if (t.dataset.pc) { const [i, v] = t.dataset.pc.split('|'), a = GC.pages[+i].v; GC.pages[+i].v = t.checked ? GALL.filter(x => a.includes(x) || x === v) : a.filter(x => x !== v); saveGC(); renderG(); } else if (t.dataset.pn) { GC.pages[+t.dataset.pn].l = t.value || 'Pagina'; saveGC(); renderG(); } });
+    gv.addEventListener('input', e => { if (e.target.type === 'range' && e.target.dataset.c) setC(e.target); });
     gv.onclick = e => {
+        if (gWasIdle) { gWasIdle = false; renderG(); return; }
         const b = e.target.closest('[data-g],[data-a],[data-v],[data-s]'); if (!b) return;
         const d = b.dataset, t = performance.now();
         if (d.g !== undefined) { gMode = 'cat'; gPage = +d.g; gLast = t; }
@@ -1959,15 +2036,23 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;top:0;
         else if (d.a === 'screens') gShow = !gShow;
         else if (d.a === 'back') { gMode = 'cat'; gLast = t; }
         else if (d.a === 'pause') { state.autoCycle = !state.autoCycle; gLast = t; }
-        else if (d.a === 'theme') { document.body.classList.toggle('g-light'); try { localStorage.setItem('led_g_theme', document.body.classList.contains('g-light') ? 'light' : 'dark'); } catch (x) {} }
+        else if (d.a === 'theme') { GC.theme = { dark: 'black', black: 'light', light: 'auto', auto: 'dark' }[GC.theme] || 'dark'; saveGC(); applyCfg(); }
         else if (d.a === 'fs') fsToggle();
         else if (d.a === 'mode') toggle();
+        else if (d.a === 'settings') { openSet(); return; }
+        else if (d.a === 'close') { closeSet(); return; }
+        else if (d.a === 'reset') { GC = Object.assign({}, GDEF, { pages: JSON.parse(JSON.stringify(GDEF.pages)) }); saveGC(); applyCfg(); openSet(); return; }
+        else if (d.a === 'geo') { geo(); return; }
+        else if (d.a === 'refresh') { fetchWeather(); fetchWeatherX(); fetchRain(); fetchStroom(); fetchSport(); fetchNews(); fetchP2000(); fetchF1Standings(); fetchF1NextRace(); setTimeout(() => { const l = $('gs_src'); if (l) l.innerHTML = srcList(); }, 4000); return; }
         else if (d.v) { if (gMode === 'one') { gMode = gBack; gTap = false; } else { gBack = gMode; gMode = 'one'; gFocus = d.v; gTap = true; gFocusAt = t; } }
         renderG();
     };
-    gv.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+    ['pointerdown', 'touchstart', 'mousemove', 'keydown'].forEach(ev => gv.addEventListener(ev, () => { if (ev === 'pointerdown') gWasIdle = gv.classList.contains('idle'); gAct = performance.now(); if (gv.classList.contains('idle')) { gv.classList.remove('idle'); } }, { passive: true }));
+    gv.addEventListener('touchmove', e => { if (!e.target.closest('#g_set')) e.preventDefault(); }, { passive: false });
     setInterval(renderG, 1000);
     window.addEventListener('resize', renderG);
+    if (GC.loc) Object.assign(state.location, GC.loc);
+    applyCfg();
 
     /* ---- Weergave-knop (header + TV-modus) ---- */
     const setMode = g => { document.body.classList.toggle('mode-google', g); document.documentElement.style.overflow = g ? 'hidden' : ''; if (g) { state.autoCycle = true; gLast = performance.now(); } try { localStorage.setItem('led_view_mode', g ? 'google' : 'dot'); } catch (e) {} mb.textContent = g ? '◐ Dot matrix' : '◐ Google-stijl'; renderG(); setTimeout(resizeCanvas, 50); };
@@ -1976,8 +2061,7 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;top:0;
     const hd = $('topHeaderBar'); hd.insertBefore(mb, hd.children[1]);
     const kf = $('kioskFloatingControls');
     if (kf && kf.querySelector('button')) { const kb = document.createElement('button'); kb.className = kf.querySelector('button').className; kb.textContent = 'Weergave'; kb.onclick = toggle; kf.prepend(kb); }
-    try { if (localStorage.getItem('led_g_theme') === 'light') document.body.classList.add('g-light'); } catch (e) {}
-    let saved = 'dot'; try { saved = localStorage.getItem('led_view_mode') || 'dot'; } catch (e) {}
+        let saved = 'dot'; try { saved = localStorage.getItem('led_view_mode') || 'dot'; } catch (e) {}
     setMode(saved === 'google');
 
     /* ---- Stroom: alleen opslag instelbaar ---- */
@@ -2029,7 +2113,7 @@ body.mode-google #gView{display:flex;flex-direction:column;position:fixed;top:0;
     awakeUi(false);
 
         window.addEventListener('load', () => {
-        acquire(); fetchStroom(); setInterval(derive, 60000); startLive();
+        acquire(); if (GC.loc) Object.assign(state.location, GC.loc); fetchStroom(); setInterval(derive, 60000); startLive();
         const acb = document.querySelector('.cycle-cb[value="afval"]'); if (acb && acb.checked) { acb.checked = false; acb.dispatchEvent(new Event('change')); }
         if (state.activeView === 'afval') state.activeView = 'clock';
         if (state.news.source === 'apeldoorn') { state.news.source = 'nos'; const ns = $('newsSourceSelect'); if (ns) ns.value = 'nos'; fetchNews(); } schedSport(); fetchRain();
